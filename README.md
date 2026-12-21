@@ -465,14 +465,7 @@ The returned `lookup` dict maps each CLU integer ID to its metadata:
 
 ## Changelog
 
-### 0.2.0
-
-#### New: provenance record for each classification run
-
-- `derive_archetype_raster_map` writes `<stem>_provenance.json` and a `provenance` GeoTIFF
-  tag with the library version, timestamp, precedence, CLC-fallback flag, optional inputs,
-  `rule_overrides` and all differences from the default rule set.
-- New `ArchetypeClassification.rule_changes(rules)` and `ArchetypeClassification.default_rules()`.
+### 0.2.1
 
 #### Fix: CLC rule ignored for A1, A2 and A3
 
@@ -496,23 +489,6 @@ The returned `lookup` dict maps each CLU integer ID to its metadata:
   A206, A300, A305, A306); A3 uses the littoral classes (A100, A105, A106) instead
   of A2, and no longer lists sublittoral sediment (A5), which belongs to A1.
 
-#### Testing and continuous integration
-
-- Unit tests extended from 91 to 140 (line coverage 41 % → 93 %), adding the diagnostics,
-  preprocessing (resampling, buffers, clipping), rule editing and rule preview.
-- GitHub Actions runs the tests on Windows and Linux with Python 3.12 and 3.13.
-- `pytest-cov` added to the `dev` extra.
-
-#### Documentation: default climate ranges
-
-- The README states that the default mean annual precipitation and temperature ranges are
-  indicative Mediterranean values to be adapted to each study area and climate dataset.
-
-#### Diagnostics: actionable suggestions in `export_diagnosis_rasters`
-
-- Each reason now has a suggestion derived from the failing pixels (EUNIS codes found, or the
-  observed value range against the rule's range), instead of only the name of its raster.
-
 #### Fix: diagnostics and rule preview used a different default precedence
 
 - `diagnose_unclassified`, `export_diagnosis_rasters` and `preview_rule_change` had their own
@@ -527,6 +503,41 @@ The returned `lookup` dict maps each CLU integer ID to its metadata:
 - A3 listed "salinization" and A4 "salinisation", so `required_hazard_layers` could report
   the same hazard twice. Both now use "salinisation".
 
+#### New: provenance record for each classification run
+
+- `derive_archetype_raster_map` writes `<stem>_provenance.json` and a `provenance` GeoTIFF
+  tag with the library version, timestamp, precedence, CLC-fallback flag, optional inputs,
+  `rule_overrides` and all differences from the default rule set.
+- New `ArchetypeClassification.rule_changes(rules)` and `ArchetypeClassification.default_rules()`.
+
+#### New: default precedence and complete rules table
+
+- New `ArchetypeClassification.DEFAULT_PRECEDENCE` holds the default evaluation order.
+- `rules_table()` now also reports each archetype's priority and its mean annual
+  precipitation and temperature constraints.
+- Demo notebook: the documented default precedence now matches the library.
+
+#### Diagnostics: actionable suggestions in `export_diagnosis_rasters`
+
+- Each reason now has a suggestion derived from the failing pixels (EUNIS codes found, or the
+  observed value range against the rule's range), instead of only the name of its raster.
+
+#### Testing and continuous integration
+
+- Unit tests extended from 91 to 145 (line coverage 41 % → 93 %), adding the diagnostics,
+  preprocessing (resampling, buffers, clipping), rule editing and rule preview.
+- GitHub Actions runs the tests on Windows and Linux with Python 3.12 and 3.13.
+- `pytest-cov` added to the `dev` extra.
+
+#### Documentation: requirements and default climate ranges
+
+- README: Python and operating system requirements and how to run the tests;
+  `pyproject.toml` declares the package OS independent.
+- The README states that the default mean annual precipitation and temperature ranges are
+  indicative Mediterranean values to be adapted to each study area and climate dataset.
+
+### 0.2.0
+
 #### Fix: complete dependency declarations
 
 - `geopandas`, `numpy` and `rasterio` are now declared in `pyproject.toml`.
@@ -536,12 +547,6 @@ The returned `lookup` dict maps each CLU integer ID to its metadata:
 - The README dependency list now matches `pyproject.toml` (adds `numpy`,
   `rasterio` and `dask[array]`).
 - `land_archetypes.__version__` now matches the package version.
-- New `ArchetypeClassification.DEFAULT_PRECEDENCE` holds the default evaluation order;
-  `rules_table()` now also reports each archetype's priority and its mean annual
-  precipitation and temperature constraints.
-- Demo notebook: the documented default precedence now matches the library.
-- README: Python and operating system requirements and how to run the tests;
-  `pyproject.toml` declares the package OS independent.
 - License metadata now uses an SPDX expression (`license = "MIT"`), replacing
   the deprecated license table and classifier.
 
