@@ -188,6 +188,53 @@ class TestReprojectRasters:
         assert np.any(vals % 10 != 0)
         assert vals.min() >= 0 and vals.max() <= 190
 
+    @staticmethod
+    def _sparse_population(nodata=None):
+        """50 m population layer with people in every other column, empty cells
+        between them (like WorldPop constrained), aligned with the clc fixture."""
+        vals = np.where(np.arange(20) % 2 == 0, 4.0, np.nan)[None, :].repeat(4, axis=0).astype(np.float32)
+        if nodata is not None:
+            vals = np.where(np.isnan(vals), nodata, vals).astype(np.float32)
+        return _grid(vals, 50, nodata=nodata)
+
+    def test_empty_cells_spread_without_zero_fill(self, gpu, rasters):
+        rasters["population_density"] = self._sparse_population()
+        out = gpu.reproject_rasters(rasters, CRS, reference_key="clc", pixel_size=100)
+        assert np.isnan(out["population_density"].values).any()
+
+    def test_nodata_as_zero_fills_before_resampling(self, gpu, rasters):
+        rasters["population_density"] = self._sparse_population()
+        out = gpu.reproject_rasters(rasters, CRS, reference_key="clc", pixel_size=100,
+                                    nodata_as_zero_keys={"population_density"})
+        pop = out["population_density"].values
+        assert not np.isnan(pop).any()
+        # every 100 m cell covers populated and empty 50 m cells: none is 0
+        assert (pop > 0).all() and (pop <= 4).all()
+        # layers not listed are resampled exactly as without the option
+        plain = gpu.reproject_rasters(rasters, CRS, reference_key="clc", pixel_size=100)
+        np.testing.assert_array_equal(out["imperviousness"].values, plain["imperviousness"].values)
+
+    def test_nodata_as_zero_handles_numeric_nodata(self, gpu, rasters):
+        rasters["population_density"] = self._sparse_population(nodata=-99999)
+        out = gpu.reproject_rasters(rasters, CRS, reference_key="clc", pixel_size=100,
+                                    nodata_as_zero_keys=["population_density"])
+        pop = out["population_density"].values
+        assert not np.isnan(pop).any() and pop.min() >= 0
+
+    def test_nodata_as_zero_does_not_modify_input(self, gpu, rasters):
+        rasters["population_density"] = self._sparse_population()
+        gpu.reproject_rasters(rasters, CRS, reference_key="clc", pixel_size=100,
+                              nodata_as_zero_keys={"population_density"})
+        assert np.isnan(rasters["population_density"].values).any()
+
+    def test_nodata_as_zero_rejects_unknown_and_reference_keys(self, gpu, rasters):
+        with pytest.raises(KeyError, match="population_density"):
+            gpu.reproject_rasters(rasters, CRS, reference_key="clc", pixel_size=100,
+                                  nodata_as_zero_keys={"population_density"})
+        with pytest.raises(ValueError, match="reference layer"):
+            gpu.reproject_rasters(rasters, CRS, reference_key="clc", pixel_size=100,
+                                  nodata_as_zero_keys={"clc"})
+
     def test_missing_crs_raises(self, gpu, rasters):
         e = rasters["eunis"]
         rasters["eunis"] = xr.DataArray(e.values, dims=("y", "x"),

@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Optional, Union, Dict
+from typing import Optional, Union, Dict, Iterable
 import geopandas as gpd
 import rioxarray as rxr
 import xarray as xr
@@ -496,6 +496,16 @@ class GeospatialProcessingUtilities:
         out_path = f"{output_path}/{output_name}"
         result.rio.to_raster(out_path, driver="GTiff", compress=compress)
 
+    @staticmethod
+    def _nodata_to_zero(da: xr.DataArray) -> xr.DataArray:
+        """Set missing cells to 0: NaN, and the nodata value when it is a number
+        (a raster read with masked=False keeps its nodata value in the data)."""
+        valid = da.notnull()
+        nd = da.rio.nodata
+        if nd is not None and not np.isnan(nd):
+            valid = valid & (da != nd)
+        return da.where(valid, 0)
+
     def reproject_rasters(
         self,
         rasters: Dict[str, xr.DataArray],
@@ -504,12 +514,31 @@ class GeospatialProcessingUtilities:
         reference_key: str,
         pixel_size: float = 30.0,
         categorical_keys: Optional[set] = None,
+        nodata_as_zero_keys: Optional[Iterable[str]] = None,
     ) -> Dict[str, xr.DataArray]:
         """
         Reproject all rasters to target_crs and match them to a common grid.
+
+        nodata_as_zero_keys:
+            Keys of layers whose missing values mean 0 rather than "unknown".
+            Their missing cells are set to 0 *before* resampling. Use it for
+            population layers that leave uninhabited cells empty, such as the
+            WorldPop constrained estimates: with bilinear resampling, a target
+            cell that touches a single empty source cell would otherwise become
+            empty and lose the people in its other source cells. Cells outside
+            the source raster's extent remain missing. Default: none.
         """
         if categorical_keys is None:
             categorical_keys = {"clc", "eunis", "coast_buffer", "river_buffer"}
+        zero_keys = set(nodata_as_zero_keys or ())
+        unknown = zero_keys - set(rasters)
+        if unknown:
+            raise KeyError(f"nodata_as_zero_keys not found in rasters: {sorted(unknown)}")
+        if reference_key in zero_keys:
+            raise ValueError(
+                f"The reference layer '{reference_key}' defines the study area; "
+                f"it cannot be in nodata_as_zero_keys."
+            )
 
         ref = self._as_1band(rasters[reference_key])
         if ref.rio.crs is None:
@@ -531,6 +560,8 @@ class GeospatialProcessingUtilities:
             da1 = self._as_1band(da)
             if da1.rio.crs is None:
                 raise ValueError(f"Raster '{k}' has no CRS.")
+            if k in zero_keys:
+                da1 = self._nodata_to_zero(da1)
 
             resamp = Resampling.nearest if k in categorical_keys else Resampling.bilinear
 
