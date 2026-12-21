@@ -18,15 +18,30 @@ Two levels of exposure characterisation are available:
 type, elevation, imperviousness, population density, and proximity to coastlines and river
 networks. It describes *what the land is*, which community systems are most likely present within it,
 and which hazards pose the highest threat to it — serving as the primary exposure layer.
+The concept builds on archetype analysis in sustainability research, where archetypes are
+recurrent patterns described at an intermediate level of abstraction ([Oberlack et al., 2019](https://doi.org/10.5751/ES-10747-240226)), and on
+land-system and landscape classification ([Václavík et al., 2013](https://doi.org/10.1016/j.gloenvcha.2013.09.004); [Mücher et al., 2010](https://doi.org/10.1016/j.ecolind.2009.03.018)).
 
 **Climate-Land Unit (CLU)** — an optional refinement that adds the climatic envelope
 (mean annual precipitation and temperature) under which an archetype operates. CLUs are
 derived by unsupervised clustering within each archetype class and carry labels of the
 form `C4-1`, `C4-2`, encoding both structural identity and climate variant.
+The approach follows statistical climatic stratification, in which regions are grouped by
+clustering climate variables into relatively homogeneous zones ([Metzger et al., 2005](https://doi.org/10.1111/j.1466-822x.2005.00190.x); [Metzger et al., 2013](https://doi.org/10.1111/geb.12022)).
+The concept was developed in the DesirMED project (Deliverable D4.1).
 
 > **Terminology note**: a land archetype is a structural/morphological descriptor.
 > A CLU is a distinct concept combining structural identity with climatic context.
 > Both are exposure layers. Neither is a hazard map or a vulnerability indicator.
+
+### Key references
+
+- DesirMED (2026). *Deliverable D4.1 – Landscape Characterization on Climate Resilience, Resources and Ecosystem Services.* Horizon Europe project DesirMED, Grant Agreement No. 101112972. [www.desirmed.eu](https://www.desirmed.eu)
+- Metzger, M.J., Bunce, R.G.H., Jongman, R.H.G., Mücher, C.A., Watkins, J.W. (2005). A climatic stratification of the environment of Europe. *Global Ecology and Biogeography*, 14(6), 549–563. [https://doi.org/10.1111/j.1466-822x.2005.00190.x](https://doi.org/10.1111/j.1466-822x.2005.00190.x)
+- Metzger, M.J., Bunce, R.G.H., Jongman, R.H.G., Sayre, R., Trabucco, A., Zomer, R. (2013). A high-resolution bioclimate map of the world: a unifying framework for global biodiversity research and monitoring. *Global Ecology and Biogeography*, 22(5), 630–638. [https://doi.org/10.1111/geb.12022](https://doi.org/10.1111/geb.12022)
+- Mücher, C.A., Klijn, J.A., Wascher, D.M., Schaminée, J.H.J. (2010). A new European Landscape Classification (LANMAP): a transparent, flexible and user-oriented methodology to distinguish landscapes. *Ecological Indicators*, 10(1), 87–103. [https://doi.org/10.1016/j.ecolind.2009.03.018](https://doi.org/10.1016/j.ecolind.2009.03.018)
+- Oberlack, C., Sietz, D., Bürgi Bonanomi, E., et al. (2019). Archetype analysis in sustainability research: meanings, motivations, and evidence-based policy making. *Ecology and Society*, 24(2), 26. [https://doi.org/10.5751/ES-10747-240226](https://doi.org/10.5751/ES-10747-240226)
+- Václavík, T., Lautenbach, S., Kuemmerle, T., Seppelt, R. (2013). Mapping global land system archetypes. *Global Environmental Change*, 23(6), 1637–1647. [https://doi.org/10.1016/j.gloenvcha.2013.09.004](https://doi.org/10.1016/j.gloenvcha.2013.09.004)
 
 ---
 
