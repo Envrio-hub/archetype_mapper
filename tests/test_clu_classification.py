@@ -232,3 +232,35 @@ class TestDeriveCLUMap:
             if entry["centroid"] is not None:
                 assert "mean_precip" in entry["centroid"]
                 assert "mean_temp" in entry["centroid"]
+
+
+class TestClusterSelectionRecoversKnownStructure:
+    """Automatic selection must find the true number of well-separated climate groups."""
+
+    @staticmethod
+    def _groups(centres, n=60, seed=0):
+        rng = np.random.default_rng(seed)
+        p = np.concatenate([rng.normal(cp, 10, n) for cp, _ in centres])
+        t = np.concatenate([rng.normal(ct, 0.5, n) for _, ct in centres])
+        truth = np.repeat(np.arange(len(centres)), n)
+        return p, t, truth
+
+    @pytest.mark.parametrize("method", ["kmeans", "gmm"])
+    @pytest.mark.parametrize("centres", [
+        [(300, 18), (800, 10)],                   # two groups (e.g. dry lowland vs wet upland)
+        [(250, 19), (550, 14), (900, 8)],         # three groups along a climate gradient
+    ])
+    def test_selects_true_k(self, method, centres):
+        p, t, _ = self._groups(centres)
+        k = ClimateLandUnitClassification._select_k(
+            p, t, fixed_k=None, max_k=6, method=method, random_state=42)
+        assert k == len(centres)
+
+    @pytest.mark.parametrize("method", ["kmeans", "gmm"])
+    def test_labels_separate_groups(self, method):
+        p, t, truth = self._groups([(250, 19), (550, 14), (900, 8)])
+        labels = ClimateLandUnitClassification._fit_predict(p, t, k=3, method=method, random_state=42)
+        # each true group maps to exactly one label and the labels are distinct
+        mapping = {g: set(labels[truth == g]) for g in range(3)}
+        assert all(len(v) == 1 for v in mapping.values())
+        assert len({next(iter(v)) for v in mapping.values()}) == 3
