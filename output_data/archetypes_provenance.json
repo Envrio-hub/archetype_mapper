@@ -1,0 +1,75 @@
+{
+  "library": "landarchetypes",
+  "version": "0.2.1",
+  "created_utc": "2026-12-21T19:42:20+00:00",
+  "archetype_map": "archetypes.tif",
+  "clc_fallback": true,
+  "clc_fallback_map": "archetypes_clc_fallback.tif",
+  "precedence": [
+    "A2",
+    "A3",
+    "A1",
+    "A4",
+    "B3",
+    "B2",
+    "B1",
+    "B4",
+    "B5",
+    "B6",
+    "C2",
+    "C3",
+    "C1",
+    "C4",
+    "D1",
+    "D2"
+  ],
+  "precedence_is_default": true,
+  "optional_inputs": {
+    "dem": true,
+    "mean_precip": false,
+    "mean_temp": false
+  },
+  "crs": "EPSG:3035",
+  "output_nodata": 255,
+  "rule_overrides": {
+    "C1": {
+      "population_density_constraint": [
+        0,
+        0
+      ]
+    },
+    "C3": {
+      "population_density_constraint": [
+        0,
+        0
+      ]
+    }
+  },
+  "rules_are_default": false,
+  "changes_from_default": [
+    {
+      "archetype": "C1",
+      "field": "population_density_constraint",
+      "default": [
+        0,
+        5
+      ],
+      "applied": [
+        0,
+        0
+      ]
+    },
+    {
+      "archetype": "C3",
+      "field": "population_density_constraint",
+      "default": [
+        1,
+        20
+      ],
+      "applied": [
+        0,
+        0
+      ]
+    }
+  ]
+}
