@@ -88,7 +88,7 @@ used in the DesirMED project), or use equivalent datasets for your study area.
 | CORINE Land Cover | [CORINE Land Cover](https://doi.org/10.2909/960998c1-1870-4e82-8051-6485205ebbac) | 100 × 100 m | 20.01 | 2020-05-13 | Yes | `clc` raster |
 | European Nature Information System (EUNIS) | [Ecosystem Types of Europe 2012](https://sdi.eea.europa.eu/catalogue/srv/eng/catalog.search#/metadata/faff2281-1fca-4548-89d8-c8ec0c507bc7) | 100 × 100 m | 3.1 | 2019-02-26 | Yes | `eunis` raster |
 | Surface Imperviousness Density | [Imperviousness Density 2021, Europe (10 m and 100 m), 3-yearly](https://doi.org/10.2909/569736fc-5b1b-4df0-8742-f4098640e1fb) | 10 × 10 m | 1.00 | 2025-08-01 | Yes | `imperviousness` raster |
-| Population Density | [WorldPop Age and Sex Structures](https://hub.worldpop.org/geodata/listing?id=138) | 100 × 100 m | 1 | — | Yes | `population_density` raster |
+| Population Density | [WorldPop Age and Sex Structures](https://hub.worldpop.org/geodata/listing?id=138) | 100 × 100 m | 1 | — | Yes | `population_density` raster (people per 100 m cell) |
 | Coast Line | [OpenStreetMap Coastlines](https://osmdata.openstreetmap.de/data/coastlines.html) | — | — | 2026-02-20 | Yes | `coast_buffer` raster (derived) |
 | River Network | [HydroRIVERS](https://www.hydrosheds.org/products/hydrorivers) | — | 1.00 | — | Yes | `river_buffer` raster (derived) |
 | Digital Elevation Model | [Copernicus GLO-30 Digital Elevation Model](https://portal.opentopography.org/raster?opentopoID=OTSDEM.032021.4326.3) | 30 × 30 m | — | 2015-01-07 | Recommended | `dem` raster (elevation constraints are skipped without it) |
@@ -179,6 +179,10 @@ ensuring that specialised archetypes are not absorbed by broader ones:
 | 14 | C4 | Inland Natural Plains & Forests |
 | 15 | D1 | Mountainous/Forested |
 | 16 | D2 | High-Altitude Meadows & Scrub |
+
+The default order is available in code as `ArchetypeClassification.DEFAULT_PRECEDENCE`, and
+`ArchetypeClassification.rules_table(rules)` prints every archetype's rules together with its
+priority, including the optional climate constraints.
 
 The order can be changed by passing a custom list to the `precedence` parameter:
 
@@ -409,6 +413,19 @@ The returned `lookup` dict maps each CLU integer ID to its metadata:
 
 ### 0.2.0
 
+#### Fix: CLC rule ignored for A1, A2 and A3
+
+- `archetype_classes.json` stored the CLC codes of A1–A3 as strings (`"331"`)
+  while the CLC code map uses integer keys, so none of them matched and the CLC
+  constraint of these three archetypes was silently skipped. A1–A3 pixels were
+  therefore classified without their land-cover condition; maps produced with
+  earlier versions may differ for these archetypes.
+- CLC and EUNIS codes are now compared by their string form, so integer and
+  string codes both work, and the A1–A3 codes are stored as integers like the
+  other archetypes.
+- A `UserWarning` is raised when an archetype lists codes but none of them is
+  in the code map (the constraint is then not applied), instead of failing silently.
+
 #### Fix: complete dependency declarations
 
 - `geopandas`, `numpy` and `rasterio` are now declared in `pyproject.toml`.
@@ -418,6 +435,10 @@ The returned `lookup` dict maps each CLU integer ID to its metadata:
 - The README dependency list now matches `pyproject.toml` (adds `numpy`,
   `rasterio` and `dask[array]`).
 - `land_archetypes.__version__` now matches the package version.
+- New `ArchetypeClassification.DEFAULT_PRECEDENCE` holds the default evaluation order;
+  `rules_table()` now also reports each archetype's priority and its mean annual
+  precipitation and temperature constraints.
+- Demo notebook: the documented default precedence now matches the library.
 - License metadata now uses an SPDX expression (`license = "MIT"`), replacing
   the deprecated license table and classifier.
 

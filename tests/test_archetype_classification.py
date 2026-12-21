@@ -211,3 +211,95 @@ class TestDeriveArchetypeRasterMap:
         assert result.attrs["class_id_lookup"] == {"C4": 1, "B1": 2}
         assert np.all(result.values[0] == 2)  # B1 pixels now carry id 2
         assert np.all(result.values[1] == 1)  # C4 pixels now carry id 1
+
+
+class TestDefaultPrecedence:
+    def test_covers_every_builtin_archetype_once(self):
+        import json
+        from importlib.resources import files
+        path = files("land_archetypes") / "archetype_classes" / "archetype_classes.json"
+        rules = json.loads(path.read_text(encoding="utf-8"))
+        order = ArchetypeClassification.DEFAULT_PRECEDENCE
+        assert len(order) == len(set(order))
+        assert set(order) == set(rules)
+
+
+class TestRulesTable:
+    RULES = {
+        "A1": {
+            "archetype": "Coastal", "name": "Marine", "CLC_codes": ["523"], "eunis_codes": ["A3"],
+            "coastline_distance_constraint": 1, "riverline_distance_constraint": None,
+            "elevation_constraint": [-3, 1], "imperviousness_constraint": [0, 0],
+            "population_density_constraint": None,
+            "mean_annual_precip_constraint": None, "mean_annual_temp_constraint": [0, 0],
+        },
+        "B1": {
+            "archetype": "Urban", "name": "Inland Urban", "CLC_codes": ["111"], "eunis_codes": ["J1"],
+            "coastline_distance_constraint": 0, "riverline_distance_constraint": 0,
+            "elevation_constraint": [0, 300], "imperviousness_constraints": [30, 100],
+            "population_density_constraint": [10, 10000],
+            "mean_annual_precip_constraint": [100, 750], "mean_annual_temp_constraint": [10, 30],
+        },
+    }
+
+    def test_priority_follows_default_precedence(self):
+        df = ArchetypeClassification.rules_table(self.RULES).set_index("code")
+        order = ArchetypeClassification.DEFAULT_PRECEDENCE
+        assert df.loc["A1", "priority"] == order.index("A1") + 1
+        assert df.loc["B1", "priority"] == order.index("B1") + 1
+
+    def test_priority_follows_custom_precedence(self):
+        df = ArchetypeClassification.rules_table(self.RULES, precedence=["B1"]).set_index("code")
+        assert df.loc["B1", "priority"] == 1
+        assert df.loc["A1", "priority"] == "—"
+
+    def test_climate_columns(self):
+        df = ArchetypeClassification.rules_table(self.RULES).set_index("code")
+        assert df.loc["B1", "mean_annual_precip"] == "[100, 750]"
+        assert df.loc["B1", "mean_annual_temp"] == "[10, 30]"
+        assert df.loc["A1", "mean_annual_precip"] == "—"
+        # [0, 0] is a real climate range, unlike for imperviousness
+        assert df.loc["A1", "mean_annual_temp"] == "[0, 0]"
+        assert df.loc["A1", "imperviousness"] == "—"
+
+    def test_buffers_and_plural_imperviousness_key(self):
+        df = ArchetypeClassification.rules_table(self.RULES).set_index("code")
+        assert df.loc["A1", "coast"] == "required"
+        assert df.loc["B1", "coast"] == "excluded"
+        assert df.loc["A1", "river"] == "—"
+        assert df.loc["B1", "imperviousness"] == "[30, 100]"
+
+
+class TestRasterIds:
+    """CLC/EUNIS codes must match regardless of int/str type in the JSON."""
+
+    def test_string_rule_codes_match_int_keyed_map(self):
+        code_map = {331: np.array([30]), 523: np.array([44])}
+        ids = ArchetypeClassification._raster_ids("A2", "CLC_codes", ["331"], code_map)
+        assert ids.tolist() == [30]
+
+    def test_int_rule_codes_match_str_keyed_map(self):
+        code_map = {"331": np.array([30])}
+        ids = ArchetypeClassification._raster_ids("A2", "CLC_codes", [331], code_map)
+        assert ids.tolist() == [30]
+
+    def test_empty_codes_mean_no_constraint(self):
+        assert ArchetypeClassification._raster_ids("B1", "CLC_codes", [], {1: np.array([1])}) is None
+
+    def test_no_matching_code_warns(self):
+        with pytest.warns(UserWarning, match="A2"):
+            ids = ArchetypeClassification._raster_ids("A2", "CLC_codes", [999], {331: np.array([30])})
+        assert ids is None
+
+    def test_builtin_clc_codes_all_in_packaged_map(self):
+        import json
+        from importlib.resources import files
+        import pandas as pd
+        from land_archetypes.input_layers_mapping.mapping_tools import build_clc_code_map
+
+        pkg = files("land_archetypes")
+        code_map = build_clc_code_map(pd.read_csv(pkg / "input_layers_mapping" / "clc_mapping.csv"))
+        rules = json.loads((pkg / "archetype_classes" / "archetype_classes.json").read_text(encoding="utf-8"))
+        for key, rule in rules.items():
+            ids = ArchetypeClassification._raster_ids(key, "CLC_codes", rule["CLC_codes"], code_map)
+            assert ids is not None and len(ids) > 0, key
