@@ -337,7 +337,13 @@ for arch_key, info in report["failures"].items():
     print(f"{arch_key}  {info['name']}  —  {info['sampled_count']:,} pixels")
     for r in info["reasons"]:
         print(f"  {r['sampled_count']:>8,}  {r['description']}")
+        print(f"            → {r['suggestion']}")
 ```
+
+Each reason carries an actionable suggestion derived from the failing pixels: the EUNIS
+codes they actually have, or their observed value range compared with the rule's range,
+together with the raster that maps them. `ArchetypeProfiler.print_diagnosis(report)`
+prints the same report.
 
 ### Profiling a study area
 
@@ -491,6 +497,11 @@ The returned `lookup` dict maps each CLU integer ID to its metadata:
   preprocessing (resampling, buffers, clipping), rule editing and rule preview.
 - GitHub Actions runs the tests on Windows and Linux with Python 3.12 and 3.13.
 - `pytest-cov` added to the `dev` extra.
+
+#### Diagnostics: actionable suggestions in `export_diagnosis_rasters`
+
+- Each reason now has a suggestion derived from the failing pixels (EUNIS codes found, or the
+  observed value range against the rule's range), instead of only the name of its raster.
 
 #### Fix: diagnostics and rule preview used a different default precedence
 

@@ -210,3 +210,53 @@ def test_archetypes_missing_from_rules_are_skipped(scene, tmp_path, method):
         d = ArchetypeProfiler.export_diagnosis_rasters(
             arch, ras, RULES, EUNIS_MAP, CLC_MAP, str(tmp_path), precedence=prec)
     assert set(d["failures"]) == {"B1", "C1"}
+
+
+class TestExportSuggestions:
+    """export_diagnosis_rasters returns actionable suggestions derived from the failing pixels."""
+
+    def _sugg(self, d, key):
+        return {r["description"]: r["suggestion"] for r in d["failures"][key]["reasons"]}
+
+    def test_eunis_suggestion_names_found_codes(self, scene, tmp_path):
+        arch, ras = scene
+        d = ArchetypeProfiler.export_diagnosis_rasters(
+            arch, ras, RULES, EUNIS_MAP, CLC_MAP, str(tmp_path), precedence=PREC)
+        s = self._sugg(d, "B1")["eunis mismatch"]
+        assert "EUNIS E1 (1 px)" in s
+        assert "B1's eunis_codes" in s
+        assert "B1_eunis_mismatch.tif" in s
+
+    def test_range_suggestion_reports_observed_values(self, scene, tmp_path):
+        arch, ras = scene
+        d = ArchetypeProfiler.export_diagnosis_rasters(
+            arch, ras, RULES, EUNIS_MAP, CLC_MAP, str(tmp_path), precedence=PREC)
+        s = self._sugg(d, "B1")["imperviousness out of range"]
+        assert "ranges from 10.0 to 10.0" in s
+        assert "imperviousness_constraint [60, 100]" in s
+
+    def test_range_suggestion_for_missing_values(self, scene, make_da, tmp_path):
+        arch, ras = scene
+        ras = dict(ras)
+        ras["imperviousness"] = make_da(np.array([[np.nan, 80, 0, 0]], dtype=np.float32))
+        d = ArchetypeProfiler.export_diagnosis_rasters(
+            arch, ras, RULES, EUNIS_MAP, CLC_MAP, str(tmp_path), precedence=PREC)
+        s = self._sugg(d, "B1")["imperviousness out of range"]
+        assert "no values" in s and "[0, 0]" in s
+
+    def test_buffer_and_no_clc_suggestions(self, scene, tmp_path):
+        arch, ras = scene
+        d = ArchetypeProfiler.export_diagnosis_rasters(
+            arch, ras, RULES, EUNIS_MAP, CLC_MAP, str(tmp_path), precedence=PREC)
+        assert "outside the coast buffer" in self._sugg(d, "C1")["coast required but absent"]
+        assert "CLC code 999 is not covered" in d["no_clc_match"][0]["suggestion"]
+
+    def test_excluded_buffer_suggestion(self, scene, make_da, tmp_path):
+        arch, ras = scene
+        rules = {"C1": dict(RULES["C1"], coastline_distance_constraint=None,
+                            riverline_distance_constraint=0)}
+        ras = dict(ras)
+        ras["river_buffer"] = make_da(np.ones((1, 4), dtype=np.float32))
+        d = ArchetypeProfiler.export_diagnosis_rasters(
+            arch, ras, rules, EUNIS_MAP, CLC_MAP, str(tmp_path), precedence=["C1"])
+        assert "inside the river buffer" in self._sugg(d, "C1")["river present but excluded"]

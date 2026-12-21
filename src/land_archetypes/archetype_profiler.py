@@ -609,7 +609,10 @@ class ArchetypeProfiler:
         to its archetype, slug, and human-readable description.
 
         Parameters mirror ``diagnose_unclassified``; the return dict has the
-        same structure but with exact (not sampled) pixel counts.
+        same structure but with exact (not sampled) pixel counts. Each reason
+        carries an actionable suggestion derived from the failing pixels (the
+        EUNIS codes they have, or their observed value range against the
+        rule's range) and names the raster that maps them.
         """
         import re
         import rasterio
@@ -872,6 +875,71 @@ class ArchetypeProfiler:
         with open(str(out_dir / "diagnosis_map.qml"), "w", encoding="utf-8") as fq:
             fq.write(qml)
 
+        # --- Actionable suggestions derived from the failing pixels ---
+        _RANGE_INFO = {
+            "elevation_out_of_range":      ("elevation", ["elevation_constraint"], dem_arr),
+            "imperviousness_out_of_range": ("imperviousness",
+                                            ["imperviousness_constraint", "imperviousness_constraints"],
+                                            imp_arr),
+            "pop_density_out_of_range":    ("population density", ["population_density_constraint"], pop_arr),
+        }
+
+        def _suggestion(ak: str, sg: str, mask: np.ndarray) -> str:
+            where = f" Map: {ak}_{sg}.tif in {output_path}."
+            rule = rules.get(ak, {})
+            if sg == "eunis_mismatch":
+                vals = eunis_int[mask]
+                codes = defaultdict(int)
+                unmapped = 0
+                for v in vals[vals >= 0]:
+                    l2 = eunis_rval_to_l2.get(int(v))
+                    if l2 is None:
+                        unmapped += 1
+                    else:
+                        codes[l2] += 1
+                missing = int((vals < 0).sum())
+                parts = []
+                if codes:
+                    top = sorted(codes.items(), key=lambda kv: -kv[1])[:5]
+                    found = ", ".join(f"{c} ({n:,} px)" for c, n in top)
+                    parts.append(
+                        f"These pixels have EUNIS {found}, which {ak}'s eunis_codes do not include. "
+                        f"Add the codes that are ecologically consistent with {ak} to its eunis_codes "
+                        f"in archetype_classes.json, or use clc_fallback=True if the CLC and EUNIS "
+                        f"layers disagree."
+                    )
+                if unmapped:
+                    parts.append(f"{unmapped:,} px have EUNIS raster values without an L2 mapping; "
+                                 f"check eunis_l2_mapping.csv.")
+                if missing:
+                    parts.append(f"{missing:,} px have no EUNIS value; check EUNIS data coverage.")
+                return " ".join(parts) + where
+            if sg in _RANGE_INFO:
+                name, keys, arr = _RANGE_INFO[sg]
+                field = next(k for k in keys if rule.get(k) is not None)
+                lo, hi = (float(v) for v in rule[field])
+                vals = arr[mask]
+                missing = int(np.isnan(vals).sum())
+                finite = vals[~np.isnan(vals)]
+                if finite.size == 0:
+                    return (f"The {name} raster has no values at these pixels. Fill the gaps or set "
+                            f"{field} to [0, 0] for {ak} to disable this constraint." + where)
+                msg = (f"{name.capitalize()} at these pixels ranges from {finite.min():,.1f} to "
+                       f"{finite.max():,.1f}, outside {ak}'s {field} [{lo:g}, {hi:g}]. Review {field} "
+                       f"in archetype_classes.json (or adjust it with rule_overrides) or check the "
+                       f"units of the input raster.")
+                if missing:
+                    msg += f" {missing:,} px have no {name} value."
+                return msg + where
+            buf = "coast" if sg.startswith("coast") else "river"
+            if sg.endswith("required_but_absent"):
+                return (f"These pixels match {ak}'s land-cover codes but lie outside the {buf} buffer, "
+                        f"which {ak} requires. Consider increasing buffer_distance in "
+                        f"create_line_buffer_raster for the {buf} buffer." + where)
+            return (f"These pixels lie inside the {buf} buffer, which {ak} excludes. Consider reducing "
+                    f"the {buf} buffer distance, or use clear_buffer_overlap where the coast and river "
+                    f"buffers overlap." + where)
+
         # --- Build return dict (same structure as diagnose_unclassified) ---
         failures_out: Dict[str, Any] = {}
         for ak in [k for k in _prec if k in arch_pixel_cnt]:
@@ -879,7 +947,7 @@ class ArchetypeProfiler:
                 {
                     "description":   sg.replace("_", " "),
                     "sampled_count": int(barr.sum()),
-                    "suggestion":    f"See {ak}_{sg}.tif in {output_path}",
+                    "suggestion":    _suggestion(ak, sg, barr),
                 }
                 for (a, sg), barr in failure_arrs.items()
                 if a == ak
@@ -904,7 +972,11 @@ class ArchetypeProfiler:
                 no_clc_out.append({
                     "clc_code":      cc,
                     "sampled_count": cnt,
-                    "suggestion":    f"See no_clc_match.tif in {output_path}",
+                    "suggestion":    (
+                        f"CLC code {cc} is not covered by any archetype rule. Consider adding it "
+                        f"to an appropriate archetype's CLC_codes in archetype_classes.json. "
+                        f"Map: no_clc_match.tif in {output_path}."
+                    ),
                 })
 
         return {
