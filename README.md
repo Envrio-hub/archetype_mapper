@@ -465,6 +465,21 @@ The returned `lookup` dict maps each CLU integer ID to its metadata:
 
 ## Changelog
 
+### 0.2.2
+
+#### Fix: profiler failed on rasters opened with `masked=True`
+
+- A raster read with `rioxarray.open_rasterio(..., masked=True)` reports its nodata
+  value as NaN, so `export_diagnosis_rasters` and `diagnose_unclassified` failed with
+  `ValueError: cannot convert float NaN to integer`, and `profile`, `profile_clu` and
+  `area_summary` failed the same way. The demo notebook hit this in Step 5d when it
+  reloaded the CLC-fallback map.
+- The profiler now takes the nodata value from the raster's encoded nodata when it is
+  NaN, and falls back to 255 when the raster has none. Masked (NaN) pixels count as
+  nodata, so masked and unmasked rasters give the same results.
+- The demo notebook reads the CLC-fallback map in Step 5d with `masked=False`, like the
+  cells around it.
+
 ### 0.2.1
 
 #### Fix: CLC rule ignored for A1, A2 and A3

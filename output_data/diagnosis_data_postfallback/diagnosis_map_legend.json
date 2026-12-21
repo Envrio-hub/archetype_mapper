@@ -1,0 +1,176 @@
+{
+  "0": {
+    "archetype": null,
+    "slug": null,
+    "tif": null,
+    "description": "Classified pixel"
+  },
+  "255": {
+    "archetype": null,
+    "slug": null,
+    "tif": null,
+    "description": "Outside study area (nodata)"
+  },
+  "1": {
+    "archetype": "A2",
+    "slug": "elevation_out_of_range",
+    "tif": "A2_elevation_out_of_range.tif",
+    "description": "A2 (Beach-Dune System): elevation out of range"
+  },
+  "2": {
+    "archetype": "A3",
+    "slug": "coast_required_but_absent",
+    "tif": "A3_coast_required_but_absent.tif",
+    "description": "A3 (Transitional Coastal Water System): coast required but absent"
+  },
+  "3": {
+    "archetype": "A3",
+    "slug": "elevation_out_of_range",
+    "tif": "A3_elevation_out_of_range.tif",
+    "description": "A3 (Transitional Coastal Water System): elevation out of range"
+  },
+  "4": {
+    "archetype": "A1",
+    "slug": "coast_required_but_absent",
+    "tif": "A1_coast_required_but_absent.tif",
+    "description": "A1 (Marine/Subtidal): coast required but absent"
+  },
+  "5": {
+    "archetype": "A1",
+    "slug": "elevation_out_of_range",
+    "tif": "A1_elevation_out_of_range.tif",
+    "description": "A1 (Marine/Subtidal): elevation out of range"
+  },
+  "6": {
+    "archetype": "A4",
+    "slug": "coast_required_but_absent",
+    "tif": "A4_coast_required_but_absent.tif",
+    "description": "A4 (Coastal Natural Plains & Forests): coast required but absent"
+  },
+  "7": {
+    "archetype": "A4",
+    "slug": "elevation_out_of_range",
+    "tif": "A4_elevation_out_of_range.tif",
+    "description": "A4 (Coastal Natural Plains & Forests): elevation out of range"
+  },
+  "8": {
+    "archetype": "B3",
+    "slug": "coast_required_but_absent",
+    "tif": "B3_coast_required_but_absent.tif",
+    "description": "B3 (Coastal Urban): coast required but absent"
+  },
+  "9": {
+    "archetype": "B3",
+    "slug": "elevation_out_of_range",
+    "tif": "B3_elevation_out_of_range.tif",
+    "description": "B3 (Coastal Urban): elevation out of range"
+  },
+  "10": {
+    "archetype": "B3",
+    "slug": "imperviousness_out_of_range",
+    "tif": "B3_imperviousness_out_of_range.tif",
+    "description": "B3 (Coastal Urban): imperviousness out of range"
+  },
+  "11": {
+    "archetype": "B3",
+    "slug": "pop_density_out_of_range",
+    "tif": "B3_pop_density_out_of_range.tif",
+    "description": "B3 (Coastal Urban): pop density out of range"
+  },
+  "12": {
+    "archetype": "B4",
+    "slug": "coast_present_but_excluded",
+    "tif": "B4_coast_present_but_excluded.tif",
+    "description": "B4 (Suburban): coast present but excluded"
+  },
+  "13": {
+    "archetype": "B4",
+    "slug": "elevation_out_of_range",
+    "tif": "B4_elevation_out_of_range.tif",
+    "description": "B4 (Suburban): elevation out of range"
+  },
+  "14": {
+    "archetype": "B4",
+    "slug": "imperviousness_out_of_range",
+    "tif": "B4_imperviousness_out_of_range.tif",
+    "description": "B4 (Suburban): imperviousness out of range"
+  },
+  "15": {
+    "archetype": "B4",
+    "slug": "pop_density_out_of_range",
+    "tif": "B4_pop_density_out_of_range.tif",
+    "description": "B4 (Suburban): pop density out of range"
+  },
+  "16": {
+    "archetype": "C2",
+    "slug": "coast_present_but_excluded",
+    "tif": "C2_coast_present_but_excluded.tif",
+    "description": "C2 (Inland Waterbody Systems): coast present but excluded"
+  },
+  "17": {
+    "archetype": "C2",
+    "slug": "elevation_out_of_range",
+    "tif": "C2_elevation_out_of_range.tif",
+    "description": "C2 (Inland Waterbody Systems): elevation out of range"
+  },
+  "18": {
+    "archetype": "C2",
+    "slug": "imperviousness_out_of_range",
+    "tif": "C2_imperviousness_out_of_range.tif",
+    "description": "C2 (Inland Waterbody Systems): imperviousness out of range"
+  },
+  "19": {
+    "archetype": "C3",
+    "slug": "coast_present_but_excluded",
+    "tif": "C3_coast_present_but_excluded.tif",
+    "description": "C3 (Rural Settlements): coast present but excluded"
+  },
+  "20": {
+    "archetype": "C3",
+    "slug": "river_present_but_excluded",
+    "tif": "C3_river_present_but_excluded.tif",
+    "description": "C3 (Rural Settlements): river present but excluded"
+  },
+  "21": {
+    "archetype": "C3",
+    "slug": "elevation_out_of_range",
+    "tif": "C3_elevation_out_of_range.tif",
+    "description": "C3 (Rural Settlements): elevation out of range"
+  },
+  "22": {
+    "archetype": "C3",
+    "slug": "imperviousness_out_of_range",
+    "tif": "C3_imperviousness_out_of_range.tif",
+    "description": "C3 (Rural Settlements): imperviousness out of range"
+  },
+  "23": {
+    "archetype": "C3",
+    "slug": "pop_density_out_of_range",
+    "tif": "C3_pop_density_out_of_range.tif",
+    "description": "C3 (Rural Settlements): pop density out of range"
+  },
+  "24": {
+    "archetype": "C1",
+    "slug": "imperviousness_out_of_range",
+    "tif": "C1_imperviousness_out_of_range.tif",
+    "description": "C1 (Agricultural Land): imperviousness out of range"
+  },
+  "25": {
+    "archetype": "C1",
+    "slug": "pop_density_out_of_range",
+    "tif": "C1_pop_density_out_of_range.tif",
+    "description": "C1 (Agricultural Land): pop density out of range"
+  },
+  "26": {
+    "archetype": "D1",
+    "slug": "elevation_out_of_range",
+    "tif": "D1_elevation_out_of_range.tif",
+    "description": "D1 (Mountainous/Forested): elevation out of range"
+  },
+  "27": {
+    "archetype": "no_clc_match",
+    "slug": "no_clc_match",
+    "tif": "no_clc_match.tif",
+    "description": "No archetype has CLC codes matching this pixel"
+  }
+}

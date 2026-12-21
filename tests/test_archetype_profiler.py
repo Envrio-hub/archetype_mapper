@@ -1,7 +1,24 @@
 import numpy as np
 import pytest
 
-from land_archetypes.archetype_profiler import ArchetypeProfiler
+from land_archetypes.archetype_profiler import ArchetypeProfiler, _resolve_nodata
+
+
+def _as_masked(raster):
+    """Mimic rioxarray.open_rasterio(..., masked=True): nodata pixels become NaN,
+    rio.nodata reports NaN and the original value moves to rio.encoded_nodata."""
+    nodata = int(raster.rio.nodata)
+    out = raster.astype("float32").where(raster != nodata)
+    out.attrs.update(raster.attrs)
+    return out.rio.write_crs(raster.rio.crs).rio.write_nodata(nodata, encoded=True)
+
+
+@pytest.fixture
+def masked_projected_raster(projected_archetype_raster):
+    """projected_archetype_raster with one nodata pixel, read as if masked=True."""
+    da = projected_archetype_raster.copy()
+    da.values[1, 2] = 255
+    return _as_masked(da)
 
 
 @pytest.fixture
@@ -68,6 +85,37 @@ class TestProfile:
         b1 = report["archetypes_present"]["B1"]
         assert b1["name"] == "Inland Urban"
         assert b1["hazard_relevance"] == ["heatwaves"]
+
+
+class TestMaskedRaster:
+    """Rasters opened with masked=True report rio.nodata as NaN (issue in 0.2.1:
+    int(NaN) raised ValueError and NaN pixels were counted as valid)."""
+
+    def test_fixture_mimics_masked_read(self, masked_projected_raster):
+        assert np.isnan(masked_projected_raster.rio.nodata)
+        assert masked_projected_raster.rio.encoded_nodata == 255
+
+    def test_resolve_nodata_uses_encoded_value(self, masked_projected_raster):
+        assert _resolve_nodata(masked_projected_raster) == 255
+
+    def test_resolve_nodata_defaults_without_tag(self, make_da):
+        raster = make_da(np.array([[1, 2]], dtype=np.uint8), nodata=None)
+        assert _resolve_nodata(raster) == 255
+
+    def test_profile_ignores_masked_pixels(self, masked_projected_raster, simple_rules):
+        report = ArchetypeProfiler.profile(masked_projected_raster, simple_rules)
+        present = report["archetypes_present"]
+        assert set(present) == {"B1", "C4"}
+        assert present["B1"]["pixel_count"] == 3
+        assert present["C4"]["pixel_count"] == 2
+
+    def test_area_summary_matches_unmasked(self, projected_archetype_raster, simple_rules):
+        raw = projected_archetype_raster.copy()
+        raw.values[1, 2] = 255
+        expected = ArchetypeProfiler.area_summary(raw, simple_rules)
+        got = ArchetypeProfiler.area_summary(_as_masked(raw), simple_rules)
+        assert got["pixel_count"].tolist() == expected["pixel_count"].tolist()
+        assert got["coverage_pct"].tolist() == expected["coverage_pct"].tolist()
 
 
 class TestProfileCLU:

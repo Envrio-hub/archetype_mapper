@@ -150,96 +150,102 @@
     "description": "B4 (Suburban): pop density out of range"
   },
   "24": {
-    "archetype": "D1",
+    "archetype": "B6",
     "slug": "eunis_mismatch",
-    "tif": "D1_eunis_mismatch.tif",
-    "description": "D1 (Mountainous/Forested): eunis mismatch"
+    "tif": "B6_eunis_mismatch.tif",
+    "description": "B6 (Industrial / Commercial): eunis mismatch"
   },
   "25": {
-    "archetype": "D1",
-    "slug": "elevation_out_of_range",
-    "tif": "D1_elevation_out_of_range.tif",
-    "description": "D1 (Mountainous/Forested): elevation out of range"
-  },
-  "26": {
     "archetype": "C2",
     "slug": "eunis_mismatch",
     "tif": "C2_eunis_mismatch.tif",
     "description": "C2 (Inland Waterbody Systems): eunis mismatch"
   },
-  "27": {
+  "26": {
     "archetype": "C2",
     "slug": "coast_present_but_excluded",
     "tif": "C2_coast_present_but_excluded.tif",
     "description": "C2 (Inland Waterbody Systems): coast present but excluded"
   },
-  "28": {
+  "27": {
     "archetype": "C2",
     "slug": "elevation_out_of_range",
     "tif": "C2_elevation_out_of_range.tif",
     "description": "C2 (Inland Waterbody Systems): elevation out of range"
   },
-  "29": {
+  "28": {
     "archetype": "C2",
     "slug": "imperviousness_out_of_range",
     "tif": "C2_imperviousness_out_of_range.tif",
     "description": "C2 (Inland Waterbody Systems): imperviousness out of range"
   },
-  "30": {
+  "29": {
     "archetype": "C3",
     "slug": "eunis_mismatch",
     "tif": "C3_eunis_mismatch.tif",
     "description": "C3 (Rural Settlements): eunis mismatch"
   },
-  "31": {
+  "30": {
     "archetype": "C3",
     "slug": "coast_present_but_excluded",
     "tif": "C3_coast_present_but_excluded.tif",
     "description": "C3 (Rural Settlements): coast present but excluded"
   },
-  "32": {
+  "31": {
     "archetype": "C3",
     "slug": "river_present_but_excluded",
     "tif": "C3_river_present_but_excluded.tif",
     "description": "C3 (Rural Settlements): river present but excluded"
   },
-  "33": {
+  "32": {
     "archetype": "C3",
     "slug": "elevation_out_of_range",
     "tif": "C3_elevation_out_of_range.tif",
     "description": "C3 (Rural Settlements): elevation out of range"
   },
-  "34": {
+  "33": {
     "archetype": "C3",
     "slug": "imperviousness_out_of_range",
     "tif": "C3_imperviousness_out_of_range.tif",
     "description": "C3 (Rural Settlements): imperviousness out of range"
   },
-  "35": {
+  "34": {
     "archetype": "C3",
     "slug": "pop_density_out_of_range",
     "tif": "C3_pop_density_out_of_range.tif",
     "description": "C3 (Rural Settlements): pop density out of range"
   },
-  "36": {
+  "35": {
     "archetype": "C1",
     "slug": "eunis_mismatch",
     "tif": "C1_eunis_mismatch.tif",
     "description": "C1 (Agricultural Land): eunis mismatch"
   },
-  "37": {
+  "36": {
     "archetype": "C1",
     "slug": "imperviousness_out_of_range",
     "tif": "C1_imperviousness_out_of_range.tif",
     "description": "C1 (Agricultural Land): imperviousness out of range"
   },
-  "38": {
+  "37": {
     "archetype": "C1",
     "slug": "pop_density_out_of_range",
     "tif": "C1_pop_density_out_of_range.tif",
     "description": "C1 (Agricultural Land): pop density out of range"
   },
+  "38": {
+    "archetype": "D1",
+    "slug": "eunis_mismatch",
+    "tif": "D1_eunis_mismatch.tif",
+    "description": "D1 (Mountainous/Forested): eunis mismatch"
+  },
   "39": {
+    "archetype": "D1",
+    "slug": "elevation_out_of_range",
+    "tif": "D1_elevation_out_of_range.tif",
+    "description": "D1 (Mountainous/Forested): elevation out of range"
+  },
+  "40": {
     "archetype": "no_clc_match",
     "slug": "no_clc_match",
     "tif": "no_clc_match.tif",

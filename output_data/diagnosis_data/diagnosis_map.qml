@@ -28,22 +28,23 @@
       <paletteEntry alpha="230" color="#c5b0d5" value="21" label="B4 – elevation out of range (Suburban)"/>
       <paletteEntry alpha="230" color="#ffbb78" value="22" label="B4 – imperviousness out of range (Suburban)"/>
       <paletteEntry alpha="230" color="#aec7e8" value="23" label="B4 – pop density out of range (Suburban)"/>
-      <paletteEntry alpha="230" color="#98df8a" value="24" label="D1 – eunis mismatch (Mountainous/Forested)"/>
-      <paletteEntry alpha="230" color="#e41a1c" value="25" label="D1 – elevation out of range (Mountainous/Forested)"/>
-      <paletteEntry alpha="230" color="#377eb8" value="26" label="C2 – eunis mismatch (Inland Waterbody Systems)"/>
-      <paletteEntry alpha="230" color="#4daf4a" value="27" label="C2 – coast present but excluded (Inland Waterbody Systems)"/>
-      <paletteEntry alpha="230" color="#984ea3" value="28" label="C2 – elevation out of range (Inland Waterbody Systems)"/>
-      <paletteEntry alpha="230" color="#ff7f00" value="29" label="C2 – imperviousness out of range (Inland Waterbody Systems)"/>
-      <paletteEntry alpha="230" color="#a65628" value="30" label="C3 – eunis mismatch (Rural Settlements)"/>
-      <paletteEntry alpha="230" color="#f781bf" value="31" label="C3 – coast present but excluded (Rural Settlements)"/>
-      <paletteEntry alpha="230" color="#17becf" value="32" label="C3 – river present but excluded (Rural Settlements)"/>
-      <paletteEntry alpha="230" color="#bcbd22" value="33" label="C3 – elevation out of range (Rural Settlements)"/>
-      <paletteEntry alpha="230" color="#e377c2" value="34" label="C3 – imperviousness out of range (Rural Settlements)"/>
-      <paletteEntry alpha="230" color="#8c564b" value="35" label="C3 – pop density out of range (Rural Settlements)"/>
-      <paletteEntry alpha="230" color="#1f77b4" value="36" label="C1 – eunis mismatch (Agricultural Land)"/>
-      <paletteEntry alpha="230" color="#2ca02c" value="37" label="C1 – imperviousness out of range (Agricultural Land)"/>
-      <paletteEntry alpha="230" color="#d62728" value="38" label="C1 – pop density out of range (Agricultural Land)"/>
-      <paletteEntry alpha="230" color="#9467bd" value="39" label="No CLC match for any archetype rule"/>
+      <paletteEntry alpha="230" color="#98df8a" value="24" label="B6 – eunis mismatch (Industrial / Commercial)"/>
+      <paletteEntry alpha="230" color="#e41a1c" value="25" label="C2 – eunis mismatch (Inland Waterbody Systems)"/>
+      <paletteEntry alpha="230" color="#377eb8" value="26" label="C2 – coast present but excluded (Inland Waterbody Systems)"/>
+      <paletteEntry alpha="230" color="#4daf4a" value="27" label="C2 – elevation out of range (Inland Waterbody Systems)"/>
+      <paletteEntry alpha="230" color="#984ea3" value="28" label="C2 – imperviousness out of range (Inland Waterbody Systems)"/>
+      <paletteEntry alpha="230" color="#ff7f00" value="29" label="C3 – eunis mismatch (Rural Settlements)"/>
+      <paletteEntry alpha="230" color="#a65628" value="30" label="C3 – coast present but excluded (Rural Settlements)"/>
+      <paletteEntry alpha="230" color="#f781bf" value="31" label="C3 – river present but excluded (Rural Settlements)"/>
+      <paletteEntry alpha="230" color="#17becf" value="32" label="C3 – elevation out of range (Rural Settlements)"/>
+      <paletteEntry alpha="230" color="#bcbd22" value="33" label="C3 – imperviousness out of range (Rural Settlements)"/>
+      <paletteEntry alpha="230" color="#e377c2" value="34" label="C3 – pop density out of range (Rural Settlements)"/>
+      <paletteEntry alpha="230" color="#8c564b" value="35" label="C1 – eunis mismatch (Agricultural Land)"/>
+      <paletteEntry alpha="230" color="#1f77b4" value="36" label="C1 – imperviousness out of range (Agricultural Land)"/>
+      <paletteEntry alpha="230" color="#2ca02c" value="37" label="C1 – pop density out of range (Agricultural Land)"/>
+      <paletteEntry alpha="230" color="#d62728" value="38" label="D1 – eunis mismatch (Mountainous/Forested)"/>
+      <paletteEntry alpha="230" color="#9467bd" value="39" label="D1 – elevation out of range (Mountainous/Forested)"/>
+      <paletteEntry alpha="230" color="#7f7f7f" value="40" label="No CLC match for any archetype rule"/>
       <paletteEntry alpha="0"   color="#000000" value="255" label="Outside study area (nodata)"/>
    </colorPalette>
   </rasterrenderer>
