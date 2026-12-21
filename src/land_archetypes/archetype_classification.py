@@ -28,6 +28,7 @@ class ArchetypeClassification():
             precedence: Optional[list[str]] = None,
             rule_overrides: Optional[Dict[str, Dict[str, Any]]] = None,
             clc_fallback: bool = False,
+            population_nodata_as_zero: bool = True,
             dem_key: str = "dem",
             precip_key: str = "mean_precip",
             temp_key: str = "mean_temp",
@@ -64,6 +65,16 @@ class ArchetypeClassification():
             `<stem>_clc_fallback<ext>` (e.g. archetypes_clc_fallback.tif).
             Outside-study-area pixels (CLC = NaN) are never affected.
 
+        population_nodata_as_zero:
+            When True (default), pixels inside the study area (CLC has a value)
+            where the population raster has no value count as 0 people in the
+            population_density_constraint checks. Use it for population layers
+            that leave uninhabited cells empty, such as the WorldPop constrained
+            estimates, which assign people only to built-up settlement cells.
+            Without it, an empty cell fails every population range, including
+            ranges that start at 0. Set it to False when a missing value means
+            the population is unknown.
+
         Provenance:
             Every run writes `<stem>_provenance.json` next to the map and embeds
             the same record as a `provenance` GeoTIFF tag in each output map.
@@ -94,6 +105,8 @@ class ArchetypeClassification():
         dem     = ras.get(dem_key, None)
         precip  = ras.get(precip_key, None)
         temp    = ras.get(temp_key, None)
+        if population_nodata_as_zero:
+            pop = self.population_nodata_to_zero(pop, clc)
 
         key_to_id = {k: i + 1 for i, k in enumerate(precedence)}
         out = xr.full_like(clc, fill_value=output_nodata, dtype=np.uint8).rio.write_nodata(output_nodata)
@@ -121,6 +134,7 @@ class ArchetypeClassification():
             rule_overrides=rule_overrides,
             precedence=precedence,
             clc_fallback=clc_fallback,
+            population_nodata_as_zero=population_nodata_as_zero,
             archetype_map_name=archetype_map_name,
             fallback_name=fallback_name if clc_fallback else None,
             optional_inputs={
@@ -196,6 +210,18 @@ class ArchetypeClassification():
         return out
 
     @staticmethod
+    def population_nodata_to_zero(pop: xr.DataArray, clc: xr.DataArray) -> xr.DataArray:
+        """
+        Return *pop* with missing values set to 0 inside the study area.
+
+        A pixel is inside the study area where *clc* has a value; pixels
+        outside it keep their missing value. This is what
+        ``population_nodata_as_zero=True`` applies before the population
+        checks.
+        """
+        return pop.where(pop.notnull() | clc.isnull(), 0)
+
+    @staticmethod
     def default_rules() -> Dict[str, Any]:
         """Return a copy of the built-in default rule set (archetype_classes.json)."""
         path = Path(__file__).parent / "archetype_classes" / "archetype_classes.json"
@@ -246,6 +272,7 @@ class ArchetypeClassification():
             optional_inputs: Dict[str, bool],
             crs: Optional[str],
             output_nodata: int,
+            population_nodata_as_zero: bool = True,
     ) -> Dict[str, Any]:
         from datetime import datetime, timezone
         try:
@@ -260,6 +287,7 @@ class ArchetypeClassification():
             "archetype_map": archetype_map_name,
             "clc_fallback": bool(clc_fallback),
             "clc_fallback_map": fallback_name,
+            "population_nodata_as_zero": bool(population_nodata_as_zero),
             "precedence": list(precedence),
             "precedence_is_default": list(precedence) == list(cls.DEFAULT_PRECEDENCE),
             "optional_inputs": optional_inputs,
@@ -762,6 +790,7 @@ class ArchetypeClassification():
         clc_code_map: Dict[str, np.ndarray],
         *,
         precedence: Optional[list] = None,
+        population_nodata_as_zero: bool = True,
     ) -> Any:
         """
         Run both rule sets in memory and show how pixel counts change.
@@ -773,6 +802,8 @@ class ArchetypeClassification():
         New keys in *rules_after* that are absent from the default
         precedence are appended at the end of the 'after' run.  Pass
         ``precedence`` to control ordering explicitly.
+        ``population_nodata_as_zero`` works as in
+        ``derive_archetype_raster_map``.
 
         Example
         -------
@@ -798,6 +829,8 @@ class ArchetypeClassification():
         dem       = ras.get("dem")
         precip    = ras.get("mean_precip")
         temp      = ras.get("mean_temp")
+        if population_nodata_as_zero:
+            pop = self.population_nodata_to_zero(pop, clc)
 
         def _classify(rules, prec):
             kid = {k: i + 1 for i, k in enumerate(prec)}
