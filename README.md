@@ -134,6 +134,17 @@ input_data/
 - The coastline and river network lines are read from one GeoPackage with two layers named `coastline` and `rivers`. Clip them to your study area (or a slightly larger extent) to keep processing fast.
 - The study area polygon and its layer name are set by `STUDY_AREA_GPKG` and `STUDY_AREA_LAYER`.
 - Inputs may be in any coordinate reference system: the workflow clips, reprojects (EPSG:3035 by default) and resamples them to a common 100 m grid.
+- **Empty population cells mean no people.** WorldPop's constrained estimates (the `CN` files) assign
+  people only to built-up settlement cells and leave every other cell empty; in the Thrace case
+  study 99 % of the region has no population value. Two settings handle this:
+  - `reproject_rasters(..., nodata_as_zero_keys={"population_density"})` sets empty cells to 0
+    *before* resampling, so a target cell that touches an empty source cell keeps the people of
+    its other source cells. The demo notebook uses it.
+  - `derive_archetype_raster_map(..., population_nodata_as_zero=True)` (the default) counts any
+    population value still missing inside the study area as 0 in the
+    `population_density_constraint` checks. Set it to `False` if a missing value in your
+    population layer means "unknown" rather than "no people". `diagnose_unclassified`,
+    `export_diagnosis_rasters` and `preview_rule_change` take the same option.
 
 Classification follows a first-match-wins precedence order over a configurable JSON rule set.
 Climate constraints (mean annual precipitation and temperature) are optional — include the
@@ -464,6 +475,38 @@ The returned `lookup` dict maps each CLU integer ID to its metadata:
 ---
 
 ## Changelog
+
+### 0.2.3
+
+#### Fix: empty population cells failed every population constraint
+
+- Population layers such as the WorldPop constrained estimates leave uninhabited cells
+  empty. An empty cell failed every `population_density_constraint`, even a range that
+  starts at 0, so with the default rules C1 (Agricultural Land, `[0, 5]`) rejected almost
+  all farmland. In the Thrace case study 44 % of the region stayed unclassified, against
+  12 % now.
+- `derive_archetype_raster_map` and `preview_rule_change` gain
+  `population_nodata_as_zero` (default `True`): inside the study area (where CLC has a
+  value) a missing population value counts as 0 people. Outside it the value stays
+  missing. The provenance record stores the setting.
+- `diagnose_unclassified` and `export_diagnosis_rasters` take the same option, so the
+  diagnosis matches the classification. Their suggestions for missing population values
+  now point to it.
+- **Results change** for archetypes with a population range that includes 0 (C1) wherever
+  the population layer has empty cells. Archetypes whose range starts above 0, such as C3
+  (`[1, 20]`) and the urban archetypes, still reject cells with no people.
+- Setting C1 and C3 `population_density_constraint` to `[0, 0]` through `rule_overrides`, a
+  workaround for this problem, is no longer needed; it switches the population check off
+  rather than applying it.
+
+#### New: fill empty cells before resampling
+
+- `reproject_rasters` gains `nodata_as_zero_keys`: the listed layers have their missing
+  cells (NaN, or a numeric nodata value) set to 0 before they are resampled. With bilinear
+  resampling, a target cell that touches one empty source cell otherwise becomes empty and
+  loses the people of its other source cells: in the Thrace case study (WorldPop at about
+  80 m resampled to the 100 m CORINE grid) 13.7 % of the region's population was lost this way.
+- The demo notebook passes `nodata_as_zero_keys={"population_density"}` in Step 3.
 
 ### 0.2.2
 

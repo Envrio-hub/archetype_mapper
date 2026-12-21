@@ -24,6 +24,12 @@ def _resolve_nodata(raster: xr.DataArray, default: int = 255) -> int:
     return default
 
 
+def _population_nodata_to_zero(pop_arr: np.ndarray, clc_arr: np.ndarray) -> np.ndarray:
+    """Numpy twin of ArchetypeClassification.population_nodata_to_zero: missing
+    population counts as 0 people where CLC has a value (inside the study area)."""
+    return np.where(np.isnan(pop_arr) & ~np.isnan(clc_arr), 0.0, pop_arr)
+
+
 def _valid_mask(arr: np.ndarray, nodata: int) -> np.ndarray:
     """True where a pixel holds a class ID: neither nodata nor NaN (masked)."""
     valid = arr != nodata
@@ -328,6 +334,7 @@ class ArchetypeProfiler:
         precedence: Optional[List[str]] = None,
         sample_size: int = 50_000,
         skip_eunis: bool = False,
+        population_nodata_as_zero: bool = True,
     ) -> Dict[str, Any]:
         """
         Diagnose why pixels are unclassified (value 255) in an archetype raster.
@@ -360,6 +367,11 @@ class ArchetypeProfiler:
         sample_size:
             Maximum number of 255 pixels to analyse (default 50 000). For large
             rasters a random sample is drawn; all counts refer to the sample.
+        population_nodata_as_zero:
+            Count missing population values inside the study area as 0 people,
+            as ArchetypeClassification.derive_archetype_raster_map does by
+            default. Pass the same value used for the classification so the
+            diagnosis matches it.
 
         Returns
         -------
@@ -397,6 +409,8 @@ class ArchetypeProfiler:
         pop_arr   = _arr("population_density")
         coast_arr = _arr("coast_buffer")
         river_arr = _arr("river_buffer")
+        if population_nodata_as_zero:
+            pop_arr = _population_nodata_to_zero(pop_arr, clc_arr)
 
         # Reverse maps: raster integer → code label
         clc_reverse: Dict[int, int] = {}
@@ -535,8 +549,10 @@ class ArchetypeProfiler:
                 )
             if "pop_density=NaN" in reason:
                 return (
-                    f"Population density raster has missing values. Consider "
-                    f"setting population_density_constraint to [0, 0] for {key}."
+                    f"Population density raster has missing values. If empty cells "
+                    f"mean no people (e.g. WorldPop constrained estimates), run with "
+                    f"population_nodata_as_zero=True; otherwise fill the gaps or set "
+                    f"population_density_constraint to [0, 0] for {key}."
                 )
             if "imperviousness=NaN" in reason:
                 return (
@@ -618,6 +634,7 @@ class ArchetypeProfiler:
         *,
         precedence: Optional[List[str]] = None,
         skip_eunis: bool = False,
+        population_nodata_as_zero: bool = True,
         compress: str = "LZW",
     ) -> Dict[str, Any]:
         """
@@ -663,6 +680,8 @@ class ArchetypeProfiler:
         pop_arr   = _arr("population_density")
         coast_arr = _arr("coast_buffer")
         river_arr = _arr("river_buffer")
+        if population_nodata_as_zero:
+            pop_arr = _population_nodata_to_zero(pop_arr, clc_arr)
 
         shape = arch.shape
 
@@ -943,15 +962,18 @@ class ArchetypeProfiler:
                 vals = arr[mask]
                 missing = int(np.isnan(vals).sum())
                 finite = vals[~np.isnan(vals)]
+                pop_hint = (" If empty population cells mean no people (e.g. WorldPop constrained "
+                            "estimates), run with population_nodata_as_zero=True."
+                            if sg == "pop_density_out_of_range" else "")
                 if finite.size == 0:
                     return (f"The {name} raster has no values at these pixels. Fill the gaps or set "
-                            f"{field} to [0, 0] for {ak} to disable this constraint." + where)
+                            f"{field} to [0, 0] for {ak} to disable this constraint." + pop_hint + where)
                 msg = (f"{name.capitalize()} at these pixels ranges from {finite.min():,.1f} to "
                        f"{finite.max():,.1f}, outside {ak}'s {field} [{lo:g}, {hi:g}]. Review {field} "
                        f"in archetype_classes.json (or adjust it with rule_overrides) or check the "
                        f"units of the input raster.")
                 if missing:
-                    msg += f" {missing:,} px have no {name} value."
+                    msg += f" {missing:,} px have no {name} value." + pop_hint
                 return msg + where
             buf = "coast" if sg.startswith("coast") else "river"
             if sg.endswith("required_but_absent"):
