@@ -18,15 +18,30 @@ Two levels of exposure characterisation are available:
 type, elevation, imperviousness, population density, and proximity to coastlines and river
 networks. It describes *what the land is*, which community systems are most likely present within it,
 and which hazards pose the highest threat to it — serving as the primary exposure layer.
+The concept builds on archetype analysis in sustainability research, where archetypes are
+recurrent patterns described at an intermediate level of abstraction ([Oberlack et al., 2019](https://doi.org/10.5751/ES-10747-240226)), and on
+land-system and landscape classification ([Václavík et al., 2013](https://doi.org/10.1016/j.gloenvcha.2013.09.004); [Mücher et al., 2010](https://doi.org/10.1016/j.ecolind.2009.03.018)).
 
 **Climate-Land Unit (CLU)** — an optional refinement that adds the climatic envelope
 (mean annual precipitation and temperature) under which an archetype operates. CLUs are
 derived by unsupervised clustering within each archetype class and carry labels of the
 form `C4-1`, `C4-2`, encoding both structural identity and climate variant.
+The approach follows statistical climatic stratification, in which regions are grouped by
+clustering climate variables into relatively homogeneous zones ([Metzger et al., 2005](https://doi.org/10.1111/j.1466-822x.2005.00190.x); [Metzger et al., 2013](https://doi.org/10.1111/geb.12022)).
+The concept was developed in the DesirMED project (Deliverable D4.1).
 
 > **Terminology note**: a land archetype is a structural/morphological descriptor.
 > A CLU is a distinct concept combining structural identity with climatic context.
 > Both are exposure layers. Neither is a hazard map or a vulnerability indicator.
+
+### Key references
+
+- DesirMED (2026). *Deliverable D4.1 – Landscape Characterization on Climate Resilience, Resources and Ecosystem Services.* Horizon Europe project DesirMED, Grant Agreement No. 101112972. [www.desirmed.eu](https://www.desirmed.eu)
+- Metzger, M.J., Bunce, R.G.H., Jongman, R.H.G., Mücher, C.A., Watkins, J.W. (2005). A climatic stratification of the environment of Europe. *Global Ecology and Biogeography*, 14(6), 549–563. [https://doi.org/10.1111/j.1466-822x.2005.00190.x](https://doi.org/10.1111/j.1466-822x.2005.00190.x)
+- Metzger, M.J., Bunce, R.G.H., Jongman, R.H.G., Sayre, R., Trabucco, A., Zomer, R. (2013). A high-resolution bioclimate map of the world: a unifying framework for global biodiversity research and monitoring. *Global Ecology and Biogeography*, 22(5), 630–638. [https://doi.org/10.1111/geb.12022](https://doi.org/10.1111/geb.12022)
+- Mücher, C.A., Klijn, J.A., Wascher, D.M., Schaminée, J.H.J. (2010). A new European Landscape Classification (LANMAP): a transparent, flexible and user-oriented methodology to distinguish landscapes. *Ecological Indicators*, 10(1), 87–103. [https://doi.org/10.1016/j.ecolind.2009.03.018](https://doi.org/10.1016/j.ecolind.2009.03.018)
+- Oberlack, C., Sietz, D., Bürgi Bonanomi, E., et al. (2019). Archetype analysis in sustainability research: meanings, motivations, and evidence-based policy making. *Ecology and Society*, 24(2), 26. [https://doi.org/10.5751/ES-10747-240226](https://doi.org/10.5751/ES-10747-240226)
+- Václavík, T., Lautenbach, S., Kuemmerle, T., Seppelt, R. (2013). Mapping global land system archetypes. *Global Environmental Change*, 23(6), 1637–1647. [https://doi.org/10.1016/j.gloenvcha.2013.09.004](https://doi.org/10.1016/j.gloenvcha.2013.09.004)
 
 ---
 
@@ -44,7 +59,10 @@ Requires Python ≥ 3.12.
 - `rioxarray >= 0.22.0`
 - `pandas >= 3.0.1`
 - `geopandas >= 1.1.3`
+- `numpy >= 2.0`
+- `rasterio >= 1.4`
 - `scikit-learn >= 1.5.0`
+- `dask[array] >= 2024.1.0`
 
 ---
 
@@ -59,17 +77,44 @@ The 16 built-in archetype classes span four groups:
 | Rural | C1–C4 | CLC agricultural/natural codes, low imperviousness |
 | Mountainous | D1–D2 | Elevation ≥ 300 m, alpine EUNIS codes |
 
-### Indicative input data resources
+### Input data
 
-| Spatial Evidence | Indicative Dataset | Spatial Resolution | Version | Last Updated |
-|---|---|---|---|---|
-| CORINE Land Cover | CORINE Land Cover | 100 × 100 m | 20.01 | 2020-05-13 |
-| European Nature Information System | Ecosystem Types of Europe 2012 | 100 × 100 m | 3.1 | 2019-02-26 |
-| Digital Elevation Model | Copernicus GLO-30 Digital Elevation Model | 30 × 30 m | — | 2015-01-07 |
-| Surface Imperviousness Density | Imperviousness Density 2021, Europe (10 m and 100 m), 3-yearly | 10 × 10 m | 1.00 | 2025-08-01 |
-| River Network | HydroRIVERS | — | 1.00 | — |
-| Coast Line | OpenStreetMap Coastlines | — | — | 2026-02-20 |
-| Population Density | WorldPOP Age and Sex Structures | 100 × 100 m | 1 | — |
+Input datasets are **not included** in this repository: they are large and distributed
+under their providers' own licences. Download them from the sources below (the datasets
+used in the DesirMED project), or use equivalent datasets for your study area.
+
+| Spatial evidence | Indicative dataset (download) | Spatial resolution | Version | Last updated | Required | Used for |
+|---|---|---|---|---|---|---|
+| CORINE Land Cover | [CORINE Land Cover](https://doi.org/10.2909/960998c1-1870-4e82-8051-6485205ebbac) | 100 × 100 m | 20.01 | 2020-05-13 | Yes | `clc` raster |
+| European Nature Information System (EUNIS) | [Ecosystem Types of Europe 2012](https://sdi.eea.europa.eu/catalogue/srv/eng/catalog.search#/metadata/faff2281-1fca-4548-89d8-c8ec0c507bc7) | 100 × 100 m | 3.1 | 2019-02-26 | Yes | `eunis` raster |
+| Surface Imperviousness Density | [Imperviousness Density 2021, Europe (10 m and 100 m), 3-yearly](https://doi.org/10.2909/569736fc-5b1b-4df0-8742-f4098640e1fb) | 10 × 10 m | 1.00 | 2025-08-01 | Yes | `imperviousness` raster |
+| Population Density | [WorldPop Age and Sex Structures](https://hub.worldpop.org/geodata/listing?id=138) | 100 × 100 m | 1 | — | Yes | `population_density` raster |
+| Coast Line | [OpenStreetMap Coastlines](https://osmdata.openstreetmap.de/data/coastlines.html) | — | — | 2026-02-20 | Yes | `coast_buffer` raster (derived) |
+| River Network | [HydroRIVERS](https://www.hydrosheds.org/products/hydrorivers) | — | 1.00 | — | Yes | `river_buffer` raster (derived) |
+| Digital Elevation Model | [Copernicus GLO-30 Digital Elevation Model](https://portal.opentopography.org/raster?opentopoID=OTSDEM.032021.4326.3) | 30 × 30 m | — | 2015-01-07 | Recommended | `dem` raster (elevation constraints are skipped without it) |
+| Study area boundary | User-supplied polygon (e.g. GeoPackage) | — | — | — | Yes | Clipping all inputs |
+
+The demo notebook (`notebooks/demo_workflow.ipynb`) expects the following layout under
+an `input_data/` folder in the project root:
+
+```text
+input_data/
+├── corine/
+│   └── U2018_CLC2018_V2020_20u1.tif                  # CORINE Land Cover
+├── eunis/
+│   └── eea_r_3035_100_m_etm-full_2012_v3-1_r00.tif   # EUNIS ecosystem types
+├── copernicus_imperviousness/
+│   └── copernicus_imperviousness.tif                 # Imperviousness density
+├── dem.tif                                           # Digital elevation model
+├── grc_T_T_2021_CN_100m_R2025A_v1.tif                # Population density (WorldPop)
+├── coastline_and_rivers.gpkg                         # layers: "coastline", "rivers"
+└── remth.gpkg                                        # study area, layer: "thrace_fixed_coastlines"
+```
+
+- File names may differ from the ones above; edit the paths in the notebook's configuration cell to match your files.
+- The coastline and river network lines are read from one GeoPackage with two layers named `coastline` and `rivers`. Clip them to your study area (or a slightly larger extent) to keep processing fast.
+- The study area polygon and its layer name are set by `STUDY_AREA_GPKG` and `STUDY_AREA_LAYER`.
+- Inputs may be in any coordinate reference system: the workflow clips, reprojects (EPSG:3035 by default) and resamples them to a common 100 m grid.
 
 Classification follows a first-match-wins precedence order over a configurable JSON rule set.
 Climate constraints (mean annual precipitation and temperature) are optional — include the
@@ -363,6 +408,18 @@ The returned `lookup` dict maps each CLU integer ID to its metadata:
 ## Changelog
 
 ### 0.2.0
+
+#### Fix: complete dependency declarations
+
+- `geopandas`, `numpy` and `rasterio` are now declared in `pyproject.toml`.
+  Previously `geopandas` was missing, so `import land_archetypes` failed after
+  `pip install landarchetypes`; `numpy` and `rasterio` were only installed
+  indirectly through other packages.
+- The README dependency list now matches `pyproject.toml` (adds `numpy`,
+  `rasterio` and `dask[array]`).
+- `land_archetypes.__version__` now matches the package version.
+- License metadata now uses an SPDX expression (`license = "MIT"`), replacing
+  the deprecated license table and classifier.
 
 #### Notebook: distinguish in-region unclassified pixels from outside-study-area pixels
 
