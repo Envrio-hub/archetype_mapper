@@ -44,7 +44,10 @@ Requires Python ≥ 3.12.
 - `rioxarray >= 0.22.0`
 - `pandas >= 3.0.1`
 - `geopandas >= 1.1.3`
+- `numpy >= 2.0`
+- `rasterio >= 1.4`
 - `scikit-learn >= 1.5.0`
+- `dask[array] >= 2024.1.0`
 
 ---
 
@@ -363,6 +366,18 @@ The returned `lookup` dict maps each CLU integer ID to its metadata:
 ## Changelog
 
 ### 0.2.0
+
+#### Fix: complete dependency declarations
+
+- `geopandas`, `numpy` and `rasterio` are now declared in `pyproject.toml`.
+  Previously `geopandas` was missing, so `import land_archetypes` failed after
+  `pip install landarchetypes`; `numpy` and `rasterio` were only installed
+  indirectly through other packages.
+- The README dependency list now matches `pyproject.toml` (adds `numpy`,
+  `rasterio` and `dask[array]`).
+- `land_archetypes.__version__` now matches the package version.
+- License metadata now uses an SPDX expression (`license = "MIT"`), replacing
+  the deprecated license table and classifier.
 
 #### Notebook: distinguish in-region unclassified pixels from outside-study-area pixels
 
