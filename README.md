@@ -51,7 +51,17 @@ The concept was developed in the DesirMED project (Deliverable D4.1).
 pip install landarchetypes
 ```
 
-Requires Python ≥ 3.12.
+Requires Python ≥ 3.12. The package is pure Python and operating system independent;
+it has been tested on Windows and Linux.
+
+### Running the tests
+
+The unit tests (pytest) are in `tests/`. From a clone of the repository:
+
+```bash
+pip install -e ".[dev]"
+python -m pytest
+```
 
 ## Dependencies
 
@@ -479,6 +489,8 @@ The returned `lookup` dict maps each CLU integer ID to its metadata:
   `rules_table()` now also reports each archetype's priority and its mean annual
   precipitation and temperature constraints.
 - Demo notebook: the documented default precedence now matches the library.
+- README: Python and operating system requirements and how to run the tests;
+  `pyproject.toml` declares the package OS independent.
 - License metadata now uses an SPDX expression (`license = "MIT"`), replacing
   the deprecated license table and classifier.
 
