@@ -10,6 +10,28 @@ import xarray as xr
 _KCS_CATALOGUE_PATH = Path(__file__).parent / "kcs_catalogue.json"
 
 
+def _resolve_nodata(raster: xr.DataArray, default: int = 255) -> int:
+    """Return the raster's integer nodata value.
+
+    A raster opened with ``masked=True`` reports ``rio.nodata`` as NaN (the
+    original value moves to ``rio.encoded_nodata``), and one without a nodata
+    tag reports None. Neither can be cast to int, so fall back to the encoded
+    value, then to ``default``.
+    """
+    for value in (raster.rio.nodata, raster.rio.encoded_nodata):
+        if value is not None and not np.isnan(value):
+            return int(value)
+    return default
+
+
+def _valid_mask(arr: np.ndarray, nodata: int) -> np.ndarray:
+    """True where a pixel holds a class ID: neither nodata nor NaN (masked)."""
+    valid = arr != nodata
+    if np.issubdtype(arr.dtype, np.floating):
+        valid &= ~np.isnan(arr)
+    return valid
+
+
 class ArchetypeProfiler:
     """
     Derives analytical profiles from archetype and Climate-Land Unit rasters by
@@ -69,12 +91,12 @@ class ArchetypeProfiler:
         id_to_key: Dict[int, str] = {
             v: k for k, v in archetype_raster.attrs["class_id_lookup"].items()
         }
-        arch_nodata = int(archetype_raster.rio.nodata)
+        arch_nodata = _resolve_nodata(archetype_raster)
         arr = archetype_raster.isel(band=0).values if "band" in archetype_raster.dims else archetype_raster.values
 
-        present_ids = np.unique(arr)
-        present_ids = present_ids[present_ids != arch_nodata]
-        total_valid = int(np.sum(arr != arch_nodata))
+        valid = _valid_mask(arr, arch_nodata)
+        present_ids = np.unique(arr[valid])
+        total_valid = int(valid.sum())
 
         archetypes_present: Dict[str, Any] = {}
         all_hazards: set = set()
@@ -153,12 +175,12 @@ class ArchetypeProfiler:
         #   "C4-2": {"pixel_count": 4250, "centroid": {"mean_precip": 680.1, "mean_temp": 11.2}},
         # }
         """
-        clu_nodata = int(clu_raster.rio.nodata)
+        clu_nodata = _resolve_nodata(clu_raster)
         arr = clu_raster.isel(band=0).values if "band" in clu_raster.dims else clu_raster.values
 
-        present_ids = np.unique(arr)
-        present_ids = present_ids[present_ids != clu_nodata]
-        total_valid = int(np.sum(arr != clu_nodata))
+        valid = _valid_mask(arr, clu_nodata)
+        present_ids = np.unique(arr[valid])
+        total_valid = int(valid.sum())
 
         archetypes_present: Dict[str, Any] = {}
         all_hazards: set = set()
@@ -271,12 +293,12 @@ class ArchetypeProfiler:
         id_to_key: Dict[int, str] = {
             v: k for k, v in archetype_raster.attrs["class_id_lookup"].items()
         }
-        arch_nodata = int(archetype_raster.rio.nodata)
+        arch_nodata = _resolve_nodata(archetype_raster)
         arr = archetype_raster.isel(band=0).values if "band" in archetype_raster.dims else archetype_raster.values
 
-        present_ids = np.unique(arr)
-        present_ids = present_ids[present_ids != arch_nodata]
-        total_valid = int(np.sum(arr != arch_nodata))
+        valid = _valid_mask(arr, arch_nodata)
+        present_ids = np.unique(arr[valid])
+        total_valid = int(valid.sum())
 
         rows = []
         for arch_id in present_ids:
@@ -355,7 +377,7 @@ class ArchetypeProfiler:
         """
         from .archetype_classification import ArchetypeClassification
         _prec = precedence or list(ArchetypeClassification.DEFAULT_PRECEDENCE)
-        nodata = int(archetype_raster.rio.nodata or 255)
+        nodata = _resolve_nodata(archetype_raster)
         arch = (
             archetype_raster.isel(band=0).values
             if "band" in archetype_raster.dims
@@ -399,7 +421,7 @@ class ArchetypeProfiler:
                     raw_label.split(" - ", 1)[1] if " - " in raw_label else raw_label
                 )
 
-        mask_255  = arch == nodata
+        mask_255  = ~_valid_mask(arch, nodata)
         total_255 = int(mask_255.sum())
         ys, xs    = np.where(mask_255)
 
@@ -619,7 +641,7 @@ class ArchetypeProfiler:
 
         from .archetype_classification import ArchetypeClassification
         _prec = precedence or list(ArchetypeClassification.DEFAULT_PRECEDENCE)
-        nodata_val = int(archetype_raster.rio.nodata or 255)
+        nodata_val = _resolve_nodata(archetype_raster)
 
         arch = (
             archetype_raster.isel(band=0).values
