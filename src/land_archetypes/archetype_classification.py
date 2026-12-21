@@ -2,10 +2,18 @@ import json
 from pathlib import Path
 from typing import Dict, Any, Iterable, Optional
 import copy
+import warnings
 import xarray as xr
 import numpy as np
 
 class ArchetypeClassification():
+
+    # Default first-match-wins evaluation order, from the most spatially
+    # constrained archetypes (coastal) to the most general (mountainous).
+    DEFAULT_PRECEDENCE = [
+        "A2", "A3", "A1", "A4", "B3", "B2", "B1", "B4", "B5", "B6",
+        "C2", "C3", "C1", "C4", "D1", "D2",
+    ]
 
     def derive_archetype_raster_map(
             self,
@@ -55,6 +63,15 @@ class ArchetypeClassification():
             second-pass result (which supersedes it for 255 pixels) is saved as
             `<stem>_clc_fallback<ext>` (e.g. archetypes_clc_fallback.tif).
             Outside-study-area pixels (CLC = NaN) are never affected.
+
+        Provenance:
+            Every run writes `<stem>_provenance.json` next to the map and embeds
+            the same record as a `provenance` GeoTIFF tag in each output map.
+            It records the library version, a UTC timestamp, the precedence
+            order, whether the CLC fallback was used, which optional rasters
+            were supplied, the `rule_overrides` passed, and every difference
+            between the applied rule set and the built-in default rule set
+            (see `rule_changes`).
         """
         required = {"clc", "eunis", "coast_buffer", "river_buffer", "imperviousness", "population_density"}
         missing = required - set(ras.keys())
@@ -63,9 +80,10 @@ class ArchetypeClassification():
 
         if rule_overrides:
             rules = self._apply_overrides(rules, rule_overrides)
+        applied_rules = rules
 
         if precedence is None:
-            precedence = ["A2", "A3", "A1", "A4", "B3", "B2", "B1", "B4", "B5", "B6", "C2", "C3", "C1", "C4", "D1", "D2"]
+            precedence = list(self.DEFAULT_PRECEDENCE)
 
         clc     = ras["clc"]
         eunis   = ras["eunis"]
@@ -96,12 +114,35 @@ class ArchetypeClassification():
         _tif_path = f"{output_path}/{archetype_map_name}"
         out.rio.to_raster(_tif_path, compress=compress)
 
-        # Embed key_to_id as a TIFF tag so the fallback can verify it later.
+        p = Path(archetype_map_name)
+        fallback_name = f"{p.stem}_clc_fallback{p.suffix}"
+        provenance = self._provenance_record(
+            rules=applied_rules,
+            rule_overrides=rule_overrides,
+            precedence=precedence,
+            clc_fallback=clc_fallback,
+            archetype_map_name=archetype_map_name,
+            fallback_name=fallback_name if clc_fallback else None,
+            optional_inputs={
+                "dem": dem is not None,
+                "mean_precip": precip is not None,
+                "mean_temp": temp is not None,
+            },
+            crs=crs,
+            output_nodata=output_nodata,
+        )
+        _prov_json = json.dumps(provenance, ensure_ascii=False)
+
+        # Embed key_to_id as a TIFF tag so the fallback can verify it later,
+        # and the provenance record so the map documents how it was made.
         import rasterio as _rio
         with _rio.open(_tif_path, "r+") as _ds:
-            _ds.update_tags(class_id_lookup=json.dumps(
-                {k: int(v) for k, v in key_to_id.items()}
-            ))
+            _ds.update_tags(
+                class_id_lookup=json.dumps({k: int(v) for k, v in key_to_id.items()}),
+                provenance=_prov_json,
+            )
+        with open(Path(output_path) / f"{p.stem}_provenance.json", "w", encoding="utf-8") as _f:
+            json.dump(provenance, _f, indent=2, ensure_ascii=False)
 
         # --- Pass 2 (optional): CLC fallback for remaining 255 pixels ---
         if clc_fallback:
@@ -146,12 +187,88 @@ class ArchetypeClassification():
             if crs is not None:
                 out = out.rio.write_crs(crs)
             out = out.rio.write_nodata(output_nodata, inplace=False)
-            p = Path(archetype_map_name)
-            fallback_name = f"{p.stem}_clc_fallback{p.suffix}"
-            out.rio.to_raster(f"{output_path}/{fallback_name}", compress=compress)
+            _fb_path = f"{output_path}/{fallback_name}"
+            out.rio.to_raster(_fb_path, compress=compress)
+            with _rio.open(_fb_path, "r+") as _ds:
+                _ds.update_tags(provenance=_prov_json)
 
         out = out.rio.write_nodata(output_nodata, inplace=False)
         return out
+
+    @staticmethod
+    def default_rules() -> Dict[str, Any]:
+        """Return a copy of the built-in default rule set (archetype_classes.json)."""
+        path = Path(__file__).parent / "archetype_classes" / "archetype_classes.json"
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+
+    @classmethod
+    def rule_changes(
+            cls,
+            rules: Dict[str, Any],
+            defaults: Optional[Dict[str, Any]] = None,
+    ) -> list:
+        """
+        List every difference between *rules* and the default rule set.
+
+        Returns a list of dicts with keys ``archetype``, ``field``, ``default``
+        and ``applied``. Added archetypes are reported with field ``"*"`` and
+        default ``None``; removed archetypes with field ``"*"`` and applied
+        ``None``. An empty list means the rules equal the defaults.
+        """
+        if defaults is None:
+            defaults = cls.default_rules()
+        changes = []
+        for key in sorted(set(defaults) | set(rules)):
+            if key not in rules:
+                changes.append({"archetype": key, "field": "*", "default": "present", "applied": None})
+                continue
+            if key not in defaults:
+                changes.append({"archetype": key, "field": "*", "default": None, "applied": "added"})
+                continue
+            d, r = defaults[key], rules[key]
+            for field in sorted(set(d) | set(r)):
+                dv, rv = d.get(field), r.get(field)
+                if json.dumps(dv, sort_keys=True) != json.dumps(rv, sort_keys=True):
+                    changes.append({"archetype": key, "field": field, "default": dv, "applied": rv})
+        return changes
+
+    @classmethod
+    def _provenance_record(
+            cls,
+            *,
+            rules: Dict[str, Any],
+            rule_overrides: Optional[Dict[str, Dict[str, Any]]],
+            precedence: list,
+            clc_fallback: bool,
+            archetype_map_name: str,
+            fallback_name: Optional[str],
+            optional_inputs: Dict[str, bool],
+            crs: Optional[str],
+            output_nodata: int,
+    ) -> Dict[str, Any]:
+        from datetime import datetime, timezone
+        try:
+            from land_archetypes import __version__ as lib_version
+        except ImportError:
+            lib_version = None
+        changes = cls.rule_changes(rules)
+        return {
+            "library": "landarchetypes",
+            "version": lib_version,
+            "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "archetype_map": archetype_map_name,
+            "clc_fallback": bool(clc_fallback),
+            "clc_fallback_map": fallback_name,
+            "precedence": list(precedence),
+            "precedence_is_default": list(precedence) == list(cls.DEFAULT_PRECEDENCE),
+            "optional_inputs": optional_inputs,
+            "crs": crs,
+            "output_nodata": int(output_nodata),
+            "rule_overrides": rule_overrides or {},
+            "rules_are_default": not changes,
+            "changes_from_default": changes,
+        }
 
     def _run_pass(
             self,
@@ -183,25 +300,17 @@ class ArchetypeClassification():
             if skip_eunis:
                 m_eunis = xr.ones_like(eunis, dtype=bool)
             else:
-                eunis_codes = rule.get("eunis_codes", [])
-                eunis_ids = []
-                for code in eunis_codes:
-                    if code in eunis_code_map:
-                        eunis_ids.append(eunis_code_map[code])
-                if eunis_ids:
-                    eunis_ids = np.unique(np.concatenate(eunis_ids)).astype(np.int32)
+                eunis_ids = self._raster_ids(
+                    key, "eunis_codes", rule.get("eunis_codes", []), eunis_code_map)
+                if eunis_ids is not None:
                     m_eunis = xr.apply_ufunc(np.isin, eunis, eunis_ids)
                 else:
                     m_eunis = xr.ones_like(eunis, dtype=bool)
 
             # --- CLC membership ---
-            clc_codes = rule.get("CLC_codes", [])
-            clc_ids = []
-            for code in clc_codes:
-                if code in clc_code_map:
-                    clc_ids.append(clc_code_map[code])
-            if clc_ids:
-                clc_ids = np.unique(np.concatenate(clc_ids)).astype(np.int32)
+            clc_ids = self._raster_ids(
+                key, "CLC_codes", rule.get("CLC_codes", []), clc_code_map)
+            if clc_ids is not None:
                 m_clc = xr.apply_ufunc(np.isin, clc, clc_ids)
             else:
                 m_clc = xr.ones_like(clc, dtype=bool)
@@ -255,6 +364,36 @@ class ArchetypeClassification():
             out = xr.where((out == output_nodata) & mask, np.uint8(key_to_id[key]), out)
 
         return out
+
+    @staticmethod
+    def _raster_ids(
+            key: str,
+            field: str,
+            codes: Iterable[Any],
+            code_map: Dict[Any, np.ndarray],
+    ) -> Optional[np.ndarray]:
+        """Return the raster values for a rule's codes, or None if the rule
+        lists no codes (constraint not applied).
+
+        Codes are compared by their string form, so 331 and "331" both match
+        a map keyed by either int or str. If the rule lists codes but none of
+        them is in the map, a warning is raised and the constraint is not
+        applied (all pixels pass), as before.
+        """
+        codes = list(codes or [])
+        if not codes:
+            return None
+        lookup = {str(k).strip(): v for k, v in code_map.items()}
+        ids = [lookup[str(c).strip()] for c in codes if str(c).strip() in lookup]
+        if not ids:
+            warnings.warn(
+                f"Archetype {key}: none of its {field} {codes} occur in the "
+                f"code map; this constraint is not applied for {key}.",
+                UserWarning,
+                stacklevel=3,
+            )
+            return None
+        return np.unique(np.concatenate(ids)).astype(np.int32)
 
     @staticmethod
     def _apply_overrides(
@@ -361,13 +500,25 @@ class ArchetypeClassification():
                 )
 
     @staticmethod
-    def rules_table(rules: Dict[str, Any]) -> Any:
+    def rules_table(
+        rules: Dict[str, Any],
+        precedence: Optional[list[str]] = None,
+    ) -> Any:
         """
         Print a summary table of all archetype rules and return it as a
         pandas DataFrame.
 
-        Columns: code, name, group, CLC_codes, eunis_codes, coast,
-        river, elevation, imperviousness, pop_density.
+        Columns: code, name, group, priority, CLC_codes, eunis_codes, coast,
+        river, elevation, imperviousness, pop_density, mean_annual_precip,
+        mean_annual_temp.
+
+        ``priority`` is the archetype's position (1 = evaluated first) in
+        ``precedence``, or in ``DEFAULT_PRECEDENCE`` when it is None;
+        archetypes missing from the order get "—".
+        A "—" in a constraint column means the constraint is not applied.
+        For elevation, imperviousness and population density a [0, 0] range
+        also means "not applied", as in the classifier; for the climate
+        columns [0, 0] is a real range.
 
         Example
         -------
@@ -375,15 +526,17 @@ class ArchetypeClassification():
         """
         import pandas as pd
 
+        order = list(ArchetypeClassification.DEFAULT_PRECEDENCE if precedence is None else precedence)
+
         def _buf(v) -> str:
             if v is None:
                 return "—"
             return "required" if int(v) == 1 else "excluded"
 
-        def _rng(v) -> str:
+        def _rng(v, zero_means_off: bool = True) -> str:
             if v is None:
                 return "—"
-            if isinstance(v, (list, tuple)) and list(v) == [0, 0]:
+            if zero_means_off and isinstance(v, (list, tuple)) and list(v) == [0, 0]:
                 return "—"
             if isinstance(v, (list, tuple)):
                 return f"[{v[0]}, {v[1]}]"
@@ -396,6 +549,7 @@ class ArchetypeClassification():
                 "code":           key,
                 "name":           rule.get("name", ""),
                 "group":          rule.get("archetype", ""),
+                "priority":       order.index(key) + 1 if key in order else "—",
                 "CLC_codes":      ", ".join(str(c) for c in rule.get("CLC_codes", [])),
                 "eunis_codes":    ", ".join(str(c) for c in rule.get("eunis_codes", [])),
                 "coast":          _buf(rule.get("coastline_distance_constraint")),
@@ -403,6 +557,8 @@ class ArchetypeClassification():
                 "elevation":      _rng(rule.get("elevation_constraint")),
                 "imperviousness": _rng(imp),
                 "pop_density":    _rng(rule.get("population_density_constraint")),
+                "mean_annual_precip": _rng(rule.get("mean_annual_precip_constraint"), zero_means_off=False),
+                "mean_annual_temp":   _rng(rule.get("mean_annual_temp_constraint"), zero_means_off=False),
             })
 
         df = pd.DataFrame(rows)
@@ -488,9 +644,7 @@ class ArchetypeClassification():
             elevation_constraint=[-3, 10],
         )
         precedence = clf.insert_into_precedence(
-            ["A2","A3","A1","A4","B3","B2","B1","B4","B5",
-             "D1","D2","C2","C3","C1","C4"],
-            "E1", after="A4",
+            clf.DEFAULT_PRECEDENCE, "E1", after="A4",
         )
         """
         import warnings
@@ -628,12 +782,8 @@ class ArchetypeClassification():
         """
         import pandas as pd
 
-        _DEFAULT_PREC = [
-            "A2", "A3", "A1", "A4", "B3", "B2", "B1", "B4", "B5",
-            "D1", "D2", "C2", "C3", "C1", "C4",
-        ]
         output_nodata = 255
-        base_prec     = precedence or _DEFAULT_PREC
+        base_prec     = precedence or list(self.DEFAULT_PRECEDENCE)
 
         prec_before = [k for k in base_prec if k in rules_before]
         new_keys    = [k for k in rules_after  if k not in rules_before and k not in base_prec]

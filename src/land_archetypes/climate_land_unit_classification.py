@@ -121,9 +121,9 @@ class ClimateLandUnitClassification:
         nodata_out = np.uint16(65535)
         arch_nodata = int(archetype_raster.rio.nodata)
 
-        arch_da = archetype_raster.squeeze() if "band" in archetype_raster.dims else archetype_raster
-        precip_da = ras[precip_key].squeeze() if "band" in ras[precip_key].dims else ras[precip_key]
-        temp_da = ras[temp_key].squeeze() if "band" in ras[temp_key].dims else ras[temp_key]
+        arch_da = archetype_raster.isel(band=0) if "band" in archetype_raster.dims else archetype_raster
+        precip_da = ras[precip_key].isel(band=0) if "band" in ras[precip_key].dims else ras[precip_key]
+        temp_da = ras[temp_key].isel(band=0) if "band" in ras[temp_key].dims else ras[temp_key]
 
         arch_arr = arch_da.values
         precip_arr = precip_da.values

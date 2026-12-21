@@ -1,5 +1,7 @@
 # archetype_mapper
 
+[![tests](https://github.com/Envrio-hub/archetype_mapper/actions/workflows/tests.yml/badge.svg)](https://github.com/Envrio-hub/archetype_mapper/actions/workflows/tests.yml)
+
 A Python library for deriving Landscape Archetype and Climate-Land Unit rasters
 as geospatial **exposure layers** in support of climate risk assessment.
 
@@ -51,7 +53,24 @@ The concept was developed in the DesirMED project (Deliverable D4.1).
 pip install landarchetypes
 ```
 
-Requires Python ≥ 3.12.
+Requires Python ≥ 3.12. The package is pure Python and operating system independent;
+it has been tested on Windows and Linux.
+
+### Running the tests
+
+The unit tests (pytest) are in `tests/`. They check each documented behaviour on small
+synthetic rasters with known outcomes: rule matching, precedence, overrides, the CLC
+fallback, diagnostics, profiling, the climate-land units and preprocessing (resampling,
+buffers, clipping). From a clone of the repository:
+
+```bash
+pip install -e ".[dev]"
+python -m pytest --cov=land_archetypes
+```
+
+The tests run automatically on every push through GitHub Actions on Windows and Linux
+with Python 3.12 and 3.13 (`.github/workflows/tests.yml`); the build fails if line
+coverage drops below 85 %.
 
 ## Dependencies
 
@@ -88,7 +107,7 @@ used in the DesirMED project), or use equivalent datasets for your study area.
 | CORINE Land Cover | [CORINE Land Cover](https://doi.org/10.2909/960998c1-1870-4e82-8051-6485205ebbac) | 100 × 100 m | 20.01 | 2020-05-13 | Yes | `clc` raster |
 | European Nature Information System (EUNIS) | [Ecosystem Types of Europe 2012](https://sdi.eea.europa.eu/catalogue/srv/eng/catalog.search#/metadata/faff2281-1fca-4548-89d8-c8ec0c507bc7) | 100 × 100 m | 3.1 | 2019-02-26 | Yes | `eunis` raster |
 | Surface Imperviousness Density | [Imperviousness Density 2021, Europe (10 m and 100 m), 3-yearly](https://doi.org/10.2909/569736fc-5b1b-4df0-8742-f4098640e1fb) | 10 × 10 m | 1.00 | 2025-08-01 | Yes | `imperviousness` raster |
-| Population Density | [WorldPop Age and Sex Structures](https://hub.worldpop.org/geodata/listing?id=138) | 100 × 100 m | 1 | — | Yes | `population_density` raster |
+| Population Density | [WorldPop Age and Sex Structures](https://hub.worldpop.org/geodata/listing?id=138) | 100 × 100 m | 1 | — | Yes | `population_density` raster (people per 100 m cell) |
 | Coast Line | [OpenStreetMap Coastlines](https://osmdata.openstreetmap.de/data/coastlines.html) | — | — | 2026-02-20 | Yes | `coast_buffer` raster (derived) |
 | River Network | [HydroRIVERS](https://www.hydrosheds.org/products/hydrorivers) | — | 1.00 | — | Yes | `river_buffer` raster (derived) |
 | Digital Elevation Model | [Copernicus GLO-30 Digital Elevation Model](https://portal.opentopography.org/raster?opentopoID=OTSDEM.032021.4326.3) | 30 × 30 m | — | 2015-01-07 | Recommended | `dem` raster (elevation constraints are skipped without it) |
@@ -119,6 +138,11 @@ input_data/
 Classification follows a first-match-wins precedence order over a configurable JSON rule set.
 Climate constraints (mean annual precipitation and temperature) are optional — include the
 corresponding rasters in `ras` to activate them; omit them and they are silently skipped.
+The default climate ranges in `archetype_classes.json` (temperature for B1, B3, C4, D1 and D2;
+precipitation for C4) are indicative values based on the authors' experience in Mediterranean
+areas. Adapt them to your study area and climate dataset — whose reference period (e.g. a
+30-year climate normal) you choose — through the rule file or `rule_overrides`. The same
+applies to the climate rasters used for the Climate-Land Unit sub-typing (Stage 2).
 
 ```python
 import json
@@ -180,6 +204,10 @@ ensuring that specialised archetypes are not absorbed by broader ones:
 | 15 | D1 | Mountainous/Forested |
 | 16 | D2 | High-Altitude Meadows & Scrub |
 
+The default order is available in code as `ArchetypeClassification.DEFAULT_PRECEDENCE`, and
+`ArchetypeClassification.rules_table(rules)` prints every archetype's rules together with its
+priority, including the optional climate constraints.
+
 The order can be changed by passing a custom list to the `precedence` parameter:
 
 ```python
@@ -227,6 +255,30 @@ archetype_raster = clf.derive_archetype_raster_map(
     # second pass → archetypes_clc_fallback.tif  (CLC only for remaining 255 pixels)
 )
 ```
+
+### Provenance record
+
+Every call to `derive_archetype_raster_map` writes `<map stem>_provenance.json` next to the
+archetype map (e.g. `archetypes_provenance.json`) and embeds the same record as a `provenance`
+GeoTIFF tag in each output map, including the CLC-fallback map. The record contains the
+library version, a UTC timestamp, the precedence order (and whether it is the default),
+whether the CLC fallback was used, which optional rasters (DEM, climate) were supplied,
+the `rule_overrides` passed, and every difference between the applied rules and the
+built-in default rule set. Keeping the record of each run documents how the rule set was
+refined from one run to the next.
+
+```python
+import json
+rec = json.load(open("outputs/archetypes_provenance.json"))
+rec["rules_are_default"]      # False
+rec["changes_from_default"]
+# [{"archetype": "D1", "field": "elevation_constraint",
+#   "default": [300, 2000], "applied": [300, 2500]}]
+```
+
+The same comparison is available for any rule dict, e.g. one edited and saved with
+`update_class`: `ArchetypeClassification.rule_changes(rules)`; the defaults themselves are
+returned by `ArchetypeClassification.default_rules()`.
 
 ### Diagnosing unclassified pixels
 
@@ -290,7 +342,13 @@ for arch_key, info in report["failures"].items():
     print(f"{arch_key}  {info['name']}  —  {info['sampled_count']:,} pixels")
     for r in info["reasons"]:
         print(f"  {r['sampled_count']:>8,}  {r['description']}")
+        print(f"            → {r['suggestion']}")
 ```
+
+Each reason carries an actionable suggestion derived from the failing pixels: the EUNIS
+codes they actually have, or their observed value range compared with the rule's range,
+together with the raster that maps them. `ArchetypeProfiler.print_diagnosis(report)`
+prints the same report.
 
 ### Profiling a study area
 
@@ -406,6 +464,77 @@ The returned `lookup` dict maps each CLU integer ID to its metadata:
 ---
 
 ## Changelog
+
+### 0.2.1
+
+#### Fix: CLC rule ignored for A1, A2 and A3
+
+- `archetype_classes.json` stored the CLC codes of A1–A3 as strings (`"331"`)
+  while the CLC code map uses integer keys, so none of them matched and the CLC
+  constraint of these three archetypes was silently skipped. A1–A3 pixels were
+  therefore classified without their land-cover condition; maps produced with
+  earlier versions may differ for these archetypes.
+- CLC and EUNIS codes are now compared by their string form, so integer and
+  string codes both work, and the A1–A3 codes are stored as integers like the
+  other archetypes.
+- A `UserWarning` is raised when an archetype lists codes but none of them is
+  in the code map (the constraint is then not applied), instead of failing silently.
+
+#### Fix: marine EUNIS codes of A1 and A3
+
+- A1 listed the EUNIS 2012 marine classes A3–A6 and A3 listed A2 and A5, but the
+  Ecosystem Types of Europe raster encodes marine areas by zone and substrate
+  (A100–A306), so these codes never matched and A1's EUNIS constraint was never
+  applied. A1 now uses the infralittoral and circalittoral classes (A200, A205,
+  A206, A300, A305, A306); A3 uses the littoral classes (A100, A105, A106) instead
+  of A2, and no longer lists sublittoral sediment (A5), which belongs to A1.
+
+#### Fix: diagnostics and rule preview used a different default precedence
+
+- `diagnose_unclassified`, `export_diagnosis_rasters` and `preview_rule_change` had their own
+  default order, which omitted B6 and evaluated D1/D2 before the rural archetypes. They now use
+  `ArchetypeClassification.DEFAULT_PRECEDENCE`, so diagnoses match the classification.
+- The diagnostics no longer let an archetype that is in the precedence but missing from the
+  rules (e.g. after `delete_class`) claim every pixel.
+- The profiler and Climate-Land Unit classification now handle single-row rasters.
+
+#### Fix: consistent hazard names
+
+- A3 listed "salinization" and A4 "salinisation", so `required_hazard_layers` could report
+  the same hazard twice. Both now use "salinisation".
+
+#### New: provenance record for each classification run
+
+- `derive_archetype_raster_map` writes `<stem>_provenance.json` and a `provenance` GeoTIFF
+  tag with the library version, timestamp, precedence, CLC-fallback flag, optional inputs,
+  `rule_overrides` and all differences from the default rule set.
+- New `ArchetypeClassification.rule_changes(rules)` and `ArchetypeClassification.default_rules()`.
+
+#### New: default precedence and complete rules table
+
+- New `ArchetypeClassification.DEFAULT_PRECEDENCE` holds the default evaluation order.
+- `rules_table()` now also reports each archetype's priority and its mean annual
+  precipitation and temperature constraints.
+- Demo notebook: the documented default precedence now matches the library.
+
+#### Diagnostics: actionable suggestions in `export_diagnosis_rasters`
+
+- Each reason now has a suggestion derived from the failing pixels (EUNIS codes found, or the
+  observed value range against the rule's range), instead of only the name of its raster.
+
+#### Testing and continuous integration
+
+- Unit tests extended from 91 to 145 (line coverage 41 % → 93 %), adding the diagnostics,
+  preprocessing (resampling, buffers, clipping), rule editing and rule preview.
+- GitHub Actions runs the tests on Windows and Linux with Python 3.12 and 3.13.
+- `pytest-cov` added to the `dev` extra.
+
+#### Documentation: requirements and default climate ranges
+
+- README: Python and operating system requirements and how to run the tests;
+  `pyproject.toml` declares the package OS independent.
+- The README states that the default mean annual precipitation and temperature ranges are
+  indicative Mediterranean values to be adapted to each study area and climate dataset.
 
 ### 0.2.0
 
