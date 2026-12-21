@@ -138,6 +138,11 @@ input_data/
 Classification follows a first-match-wins precedence order over a configurable JSON rule set.
 Climate constraints (mean annual precipitation and temperature) are optional — include the
 corresponding rasters in `ras` to activate them; omit them and they are silently skipped.
+The default climate ranges in `archetype_classes.json` (temperature for B1, B3, C4, D1 and D2;
+precipitation for C4) are indicative values based on the authors' experience in Mediterranean
+areas. Adapt them to your study area and climate dataset — whose reference period (e.g. a
+30-year climate normal) you choose — through the rule file or `rule_overrides`. The same
+applies to the climate rasters used for the Climate-Land Unit sub-typing (Stage 2).
 
 ```python
 import json
@@ -497,6 +502,11 @@ The returned `lookup` dict maps each CLU integer ID to its metadata:
   preprocessing (resampling, buffers, clipping), rule editing and rule preview.
 - GitHub Actions runs the tests on Windows and Linux with Python 3.12 and 3.13.
 - `pytest-cov` added to the `dev` extra.
+
+#### Documentation: default climate ranges
+
+- The README states that the default mean annual precipitation and temperature ranges are
+  indicative Mediterranean values to be adapted to each study area and climate dataset.
 
 #### Diagnostics: actionable suggestions in `export_diagnosis_rasters`
 
