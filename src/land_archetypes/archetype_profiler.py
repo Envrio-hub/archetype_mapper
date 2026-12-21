@@ -70,7 +70,7 @@ class ArchetypeProfiler:
             v: k for k, v in archetype_raster.attrs["class_id_lookup"].items()
         }
         arch_nodata = int(archetype_raster.rio.nodata)
-        arr = archetype_raster.squeeze().values if "band" in archetype_raster.dims else archetype_raster.values
+        arr = archetype_raster.isel(band=0).values if "band" in archetype_raster.dims else archetype_raster.values
 
         present_ids = np.unique(arr)
         present_ids = present_ids[present_ids != arch_nodata]
@@ -154,7 +154,7 @@ class ArchetypeProfiler:
         # }
         """
         clu_nodata = int(clu_raster.rio.nodata)
-        arr = clu_raster.squeeze().values if "band" in clu_raster.dims else clu_raster.values
+        arr = clu_raster.isel(band=0).values if "band" in clu_raster.dims else clu_raster.values
 
         present_ids = np.unique(arr)
         present_ids = present_ids[present_ids != clu_nodata]
@@ -272,7 +272,7 @@ class ArchetypeProfiler:
             v: k for k, v in archetype_raster.attrs["class_id_lookup"].items()
         }
         arch_nodata = int(archetype_raster.rio.nodata)
-        arr = archetype_raster.squeeze().values if "band" in archetype_raster.dims else archetype_raster.values
+        arr = archetype_raster.isel(band=0).values if "band" in archetype_raster.dims else archetype_raster.values
 
         present_ids = np.unique(arr)
         present_ids = present_ids[present_ids != arch_nodata]
@@ -333,7 +333,8 @@ class ArchetypeProfiler:
             Mapping from CLC 3-digit integer code to raster integer value arrays,
             as returned by build_clc_code_map().
         precedence:
-            Classification precedence list. Defaults to the standard order.
+            Classification precedence list. Defaults to
+            ArchetypeClassification.DEFAULT_PRECEDENCE, the order used by the classifier.
         sample_size:
             Maximum number of 255 pixels to analyse (default 50 000). For large
             rasters a random sample is drawn; all counts refer to the sample.
@@ -352,14 +353,11 @@ class ArchetypeProfiler:
                                    absent from all archetype rules, with counts
                                    and suggestions.
         """
-        _DEFAULT_PREC = [
-            "A2", "A3", "A1", "A4", "B3", "B2", "B1", "B4", "B5",
-            "D1", "D2", "C2", "C3", "C1", "C4",
-        ]
-        _prec = precedence or _DEFAULT_PREC
+        from .archetype_classification import ArchetypeClassification
+        _prec = precedence or list(ArchetypeClassification.DEFAULT_PRECEDENCE)
         nodata = int(archetype_raster.rio.nodata or 255)
         arch = (
-            archetype_raster.squeeze().values
+            archetype_raster.isel(band=0).values
             if "band" in archetype_raster.dims
             else archetype_raster.values
         )
@@ -368,7 +366,7 @@ class ArchetypeProfiler:
             da = ras.get(key)
             if da is None:
                 return np.full(arch.shape, np.nan)
-            return da.squeeze().values.astype(float)
+            return (da.isel(band=0) if "band" in da.dims else da).values.astype(float)
 
         clc_arr   = _arr("clc")
         eunis_arr = _arr("eunis")
@@ -463,7 +461,9 @@ class ArchetypeProfiler:
 
             matched = False
             for key in _prec:
-                rule = rules.get(key, {})
+                if key not in rules:
+                    continue
+                rule = rules[key]
                 ok, _ = _clc_match(rule, pclc)
                 if not ok:
                     continue
@@ -614,15 +614,12 @@ class ArchetypeProfiler:
         import re
         import rasterio
 
-        _DEFAULT_PREC = [
-            "A2", "A3", "A1", "A4", "B3", "B2", "B1", "B4", "B5",
-            "D1", "D2", "C2", "C3", "C1", "C4",
-        ]
-        _prec = precedence or _DEFAULT_PREC
+        from .archetype_classification import ArchetypeClassification
+        _prec = precedence or list(ArchetypeClassification.DEFAULT_PRECEDENCE)
         nodata_val = int(archetype_raster.rio.nodata or 255)
 
         arch = (
-            archetype_raster.squeeze().values
+            archetype_raster.isel(band=0).values
             if "band" in archetype_raster.dims
             else archetype_raster.values
         )
@@ -631,7 +628,7 @@ class ArchetypeProfiler:
             da = ras.get(key)
             if da is None:
                 return np.full(arch.shape, np.nan)
-            v = da.squeeze().values if "band" in da.dims else da.values
+            v = da.isel(band=0).values if "band" in da.dims else da.values
             return v.astype(float)
 
         clc_arr   = _arr("clc")
@@ -711,7 +708,9 @@ class ArchetypeProfiler:
 
         # Main pass
         for key in _prec:
-            rule = rules.get(key, {})
+            if key not in rules:
+                continue
+            rule = rules[key]
 
             clc_rule = [int(c) for c in rule.get("CLC_codes", [])]
             clc_match = np.isin(clc_code_2d, clc_rule) if clc_rule else inside_sa.copy()

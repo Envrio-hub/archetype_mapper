@@ -386,3 +386,133 @@ class TestBuiltinVocabulary:
         for key, rule in rules.items():
             unknown = set(rule["kcs"]) - set(catalogue)
             assert not unknown, f"{key}: KCS categories not in catalogue: {unknown}"
+
+
+class TestRuleEditing:
+    """update_class / add_class / delete_class / insert_into_precedence / _validate_rule."""
+
+    def test_update_class_returns_new_dict(self, minimal_rules):
+        clf = ArchetypeClassification()
+        new = clf.update_class(minimal_rules, "B1", imperviousness_constraint=[50, 100])
+        assert new["B1"]["imperviousness_constraint"] == [50, 100]
+        assert minimal_rules["B1"]["imperviousness_constraint"] == [60, 100]
+
+    def test_update_class_unknown_key(self, minimal_rules):
+        with pytest.raises(KeyError):
+            ArchetypeClassification().update_class(minimal_rules, "Z9", name="x")
+
+    @pytest.mark.parametrize("field,value,msg", [
+        ("coastline_distance_constraint", 2, "0, 1, or null"),
+        ("coastline_distance_constraint", "yes", "0, 1, or null"),
+        ("elevation_constraint", [100, 0], "must be ≤"),
+        ("elevation_constraint", [1, 2, 3], r"\[lo, hi\]"),
+        ("elevation_constraint", ["a", "b"], "numeric"),
+        ("CLC_codes", "111", "must be a list"),
+    ])
+    def test_invalid_values_rejected(self, minimal_rules, field, value, msg):
+        with pytest.raises(ValueError, match=msg):
+            ArchetypeClassification().update_class(minimal_rules, "B1", **{field: value})
+
+    def test_update_class_saves_json(self, minimal_rules, tmp_path):
+        import json
+        path = tmp_path / "sub" / "rules.json"
+        ArchetypeClassification().update_class(minimal_rules, "B1", name="Renamed", save_path=str(path))
+        assert json.loads(path.read_text(encoding="utf-8"))["B1"]["name"] == "Renamed"
+
+    def test_add_class_warns_and_rejects_duplicates(self, minimal_rules):
+        clf = ArchetypeClassification()
+        with pytest.warns(UserWarning, match="precedence"):
+            new = clf.add_class(minimal_rules, "E1", name="Wetland", CLC_codes=[411])
+        assert new["E1"]["CLC_codes"] == [411]
+        assert "E1" not in minimal_rules
+        with pytest.raises(ValueError, match="already exists"):
+            clf.add_class(new, "E1", name="again")
+
+    def test_delete_class(self, minimal_rules):
+        clf = ArchetypeClassification()
+        new = clf.delete_class(minimal_rules, "C4")
+        assert "C4" not in new and "C4" in minimal_rules
+        with pytest.raises(KeyError):
+            clf.delete_class(new, "C4")
+
+    def test_insert_into_precedence(self):
+        ins = ArchetypeClassification.insert_into_precedence
+        base = ["A", "B", "C"]
+        assert ins(base, "X", after="A") == ["A", "X", "B", "C"]
+        assert ins(base, "X", before="C") == ["A", "B", "X", "C"]
+        assert ins(base, "X", position=0) == ["X", "A", "B", "C"]
+        with pytest.raises(ValueError):
+            ins(base, "X")
+        with pytest.raises(ValueError):
+            ins(base, "A", position=0)
+        with pytest.raises(KeyError):
+            ins(base, "X", after="Q")
+        with pytest.raises(KeyError):
+            ins(base, "X", before="Q")
+
+
+class TestPreviewRuleChange:
+    def test_reports_pixel_shift(self, minimal_rules, base_ras, make_da, capsys):
+        # row 0 imperviousness 50 (unclassified), row 1 = 10 (C4)
+        base_ras["imperviousness"] = make_da(np.array([[50, 50, 50], [10, 10, 10]], dtype=np.float32))
+        clf = ArchetypeClassification()
+        after = clf.update_class(minimal_rules, "B1", imperviousness_constraint=[40, 100])
+        df = clf.preview_rule_change(minimal_rules, after, base_ras, {}, {}, precedence=["B1", "C4"])
+        row = df.set_index("code")
+        assert row.loc["B1", "before_px"] == 0 and row.loc["B1", "after_px"] == 3
+        assert row.loc["(unclassified)", "Δ_px"] == -3
+        assert row.loc["C4", "Δ_px"] == 0
+        assert "B1" in capsys.readouterr().out
+
+    def test_no_change_message(self, minimal_rules, base_ras, capsys):
+        clf = ArchetypeClassification()
+        clf.preview_rule_change(minimal_rules, minimal_rules, base_ras, {}, {}, precedence=["B1", "C4"])
+        assert "No pixel counts changed" in capsys.readouterr().out
+
+    @pytest.mark.filterwarnings("ignore:Archetype .* code map:UserWarning")
+    def test_default_precedence_used(self, base_ras):
+        rules = {k: v for k, v in ArchetypeClassification.default_rules().items() if k == "B6"}
+        df = ArchetypeClassification().preview_rule_change(rules, rules, base_ras, {}, {})
+        assert "B6" in set(df["code"])
+
+
+class TestOptionalLayers:
+    def test_elevation_and_climate_constraints_applied(self, tmp_path, base_ras, make_da):
+        rule = {
+            "archetype": "Mountainous", "name": "D1",
+            "eunis_codes": [], "CLC_codes": [],
+            "coastline_distance_constraint": None, "riverline_distance_constraint": None,
+            "elevation_constraint": [300, 2000],
+            "imperviousness_constraint": [0, 0], "population_density_constraint": [0, 0],
+            "mean_annual_precip_constraint": [400, 900],
+            "mean_annual_temp_constraint": [-3, 12],
+            "hazard_relevance": [], "kcs": [],
+        }
+        f = np.float32
+        base_ras["dem"] = make_da(np.array([[500, 100, 500], [500, 500, 500]], dtype=f))
+        base_ras["mean_precip"] = make_da(np.array([[600, 600, 300], [600, 600, 600]], dtype=f))
+        base_ras["mean_temp"] = make_da(np.array([[10, 10, 10], [20, 10, 10]], dtype=f))
+        out = ArchetypeClassification().derive_archetype_raster_map(
+            str(tmp_path), "d.tif", base_ras, {"D1": rule},
+            eunis_code_map={}, clc_code_map={}, precedence=["D1"], crs=None,
+        )
+        # fails: elevation (0,1), precipitation (0,2), temperature (1,0)
+        assert out.values.tolist() == [[1, 255, 255], [255, 1, 1]]
+
+    def test_buffer_constraints(self, tmp_path, base_ras, make_da):
+        rule = {
+            "archetype": "Coastal", "name": "A2",
+            "eunis_codes": [], "CLC_codes": [],
+            "coastline_distance_constraint": 1, "riverline_distance_constraint": 0,
+            "elevation_constraint": [0, 0], "imperviousness_constraint": [0, 0],
+            "population_density_constraint": [0, 0],
+            "mean_annual_precip_constraint": None, "mean_annual_temp_constraint": None,
+            "hazard_relevance": [], "kcs": [],
+        }
+        base_ras["coast_buffer"] = make_da(np.array([[1, 1, 0], [1, 1, 0]], dtype=np.float32))
+        base_ras["river_buffer"] = make_da(np.array([[0, 1, 0], [0, 1, 0]], dtype=np.float32))
+        out = ArchetypeClassification().derive_archetype_raster_map(
+            str(tmp_path), "a.tif", base_ras, {"A2": rule},
+            eunis_code_map={}, clc_code_map={}, precedence=["A2"], crs=None,
+        )
+        assert out.values.tolist() == [[1, 255, 255], [1, 255, 255]]

@@ -644,9 +644,7 @@ class ArchetypeClassification():
             elevation_constraint=[-3, 10],
         )
         precedence = clf.insert_into_precedence(
-            ["A2","A3","A1","A4","B3","B2","B1","B4","B5",
-             "D1","D2","C2","C3","C1","C4"],
-            "E1", after="A4",
+            clf.DEFAULT_PRECEDENCE, "E1", after="A4",
         )
         """
         import warnings
@@ -784,12 +782,8 @@ class ArchetypeClassification():
         """
         import pandas as pd
 
-        _DEFAULT_PREC = [
-            "A2", "A3", "A1", "A4", "B3", "B2", "B1", "B4", "B5",
-            "D1", "D2", "C2", "C3", "C1", "C4",
-        ]
         output_nodata = 255
-        base_prec     = precedence or _DEFAULT_PREC
+        base_prec     = precedence or list(self.DEFAULT_PRECEDENCE)
 
         prec_before = [k for k in base_prec if k in rules_before]
         new_keys    = [k for k in rules_after  if k not in rules_before and k not in base_prec]

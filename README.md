@@ -1,5 +1,7 @@
 # archetype_mapper
 
+[![tests](https://github.com/Envrio-hub/archetype_mapper/actions/workflows/tests.yml/badge.svg)](https://github.com/Envrio-hub/archetype_mapper/actions/workflows/tests.yml)
+
 A Python library for deriving Landscape Archetype and Climate-Land Unit rasters
 as geospatial **exposure layers** in support of climate risk assessment.
 
@@ -56,12 +58,19 @@ it has been tested on Windows and Linux.
 
 ### Running the tests
 
-The unit tests (pytest) are in `tests/`. From a clone of the repository:
+The unit tests (pytest) are in `tests/`. They check each documented behaviour on small
+synthetic rasters with known outcomes: rule matching, precedence, overrides, the CLC
+fallback, diagnostics, profiling, the climate-land units and preprocessing (resampling,
+buffers, clipping). From a clone of the repository:
 
 ```bash
 pip install -e ".[dev]"
-python -m pytest
+python -m pytest --cov=land_archetypes
 ```
+
+The tests run automatically on every push through GitHub Actions on Windows and Linux
+with Python 3.12 and 3.13 (`.github/workflows/tests.yml`); the build fails if line
+coverage drops below 85 %.
 
 ## Dependencies
 
@@ -475,6 +484,22 @@ The returned `lookup` dict maps each CLU integer ID to its metadata:
   applied. A1 now uses the infralittoral and circalittoral classes (A200, A205,
   A206, A300, A305, A306); A3 uses the littoral classes (A100, A105, A106) instead
   of A2, and no longer lists sublittoral sediment (A5), which belongs to A1.
+
+#### Testing and continuous integration
+
+- Unit tests extended from 91 to 140 (line coverage 41 % → 93 %), adding the diagnostics,
+  preprocessing (resampling, buffers, clipping), rule editing and rule preview.
+- GitHub Actions runs the tests on Windows and Linux with Python 3.12 and 3.13.
+- `pytest-cov` added to the `dev` extra.
+
+#### Fix: diagnostics and rule preview used a different default precedence
+
+- `diagnose_unclassified`, `export_diagnosis_rasters` and `preview_rule_change` had their own
+  default order, which omitted B6 and evaluated D1/D2 before the rural archetypes. They now use
+  `ArchetypeClassification.DEFAULT_PRECEDENCE`, so diagnoses match the classification.
+- The diagnostics no longer let an archetype that is in the precedence but missing from the
+  rules (e.g. after `delete_class`) claim every pixel.
+- The profiler and Climate-Land Unit classification now handle single-row rasters.
 
 #### Fix: consistent hazard names
 
