@@ -25,3 +25,5 @@ build/
 input_data/
 
 Pipfile
+# Local notebook copies (machine-specific paths)
+notebooks/*_local.ipynb
