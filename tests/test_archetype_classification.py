@@ -303,3 +303,18 @@ class TestRasterIds:
         for key, rule in rules.items():
             ids = ArchetypeClassification._raster_ids(key, "CLC_codes", rule["CLC_codes"], code_map)
             assert ids is not None and len(ids) > 0, key
+
+
+def test_builtin_eunis_codes_match_packaged_map():
+    """Every built-in archetype must have at least one EUNIS code in the packaged map."""
+    import json
+    from importlib.resources import files
+    import pandas as pd
+    from land_archetypes.input_layers_mapping.mapping_tools import build_eunis_code_map
+
+    pkg = files("land_archetypes")
+    code_map = build_eunis_code_map(pd.read_csv(pkg / "input_layers_mapping" / "eunis_l2_mapping.csv"))
+    rules = json.loads((pkg / "archetype_classes" / "archetype_classes.json").read_text(encoding="utf-8"))
+    for key, rule in rules.items():
+        ids = ArchetypeClassification._raster_ids(key, "eunis_codes", rule["eunis_codes"], code_map)
+        assert ids is not None and len(ids) > 0, key

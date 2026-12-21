@@ -426,6 +426,15 @@ The returned `lookup` dict maps each CLU integer ID to its metadata:
 - A `UserWarning` is raised when an archetype lists codes but none of them is
   in the code map (the constraint is then not applied), instead of failing silently.
 
+#### Fix: marine EUNIS codes of A1 and A3
+
+- A1 listed the EUNIS 2012 marine classes A3–A6 and A3 listed A2 and A5, but the
+  Ecosystem Types of Europe raster encodes marine areas by zone and substrate
+  (A100–A306), so these codes never matched and A1's EUNIS constraint was never
+  applied. A1 now uses the infralittoral and circalittoral classes (A200, A205,
+  A206, A300, A305, A306); A3 uses the littoral classes (A100, A105, A106) instead
+  of A2, and no longer lists sublittoral sediment (A5), which belongs to A1.
+
 #### Fix: complete dependency declarations
 
 - `geopandas`, `numpy` and `rasterio` are now declared in `pyproject.toml`.
