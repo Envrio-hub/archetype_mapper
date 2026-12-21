@@ -476,6 +476,11 @@ The returned `lookup` dict maps each CLU integer ID to its metadata:
   A206, A300, A305, A306); A3 uses the littoral classes (A100, A105, A106) instead
   of A2, and no longer lists sublittoral sediment (A5), which belongs to A1.
 
+#### Fix: consistent hazard names
+
+- A3 listed "salinization" and A4 "salinisation", so `required_hazard_layers` could report
+  the same hazard twice. Both now use "salinisation".
+
 #### Fix: complete dependency declarations
 
 - `geopandas`, `numpy` and `rasterio` are now declared in `pyproject.toml`.

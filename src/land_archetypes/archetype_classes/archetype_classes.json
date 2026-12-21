@@ -38,7 +38,7 @@
         "name": "Transitional Coastal Water System",
         "operational_rule": "Deltas, estuaries, and lagoons located within a 1 km coastal exposure zone.",
         "spatial_evidence": "CLC; EUNIS; CL",
-        "hazard_relevance": ["coastal floods", "salinization", "erosion", "sea level rise", "heatwaves"],
+        "hazard_relevance": ["coastal floods", "salinisation", "erosion", "sea level rise", "heatwaves"],
         "kcs": ["food","environmental & ecosystem"],
         "eunis_codes":["A100", "A105", "A106", "C1", "C2", "C3", "X1", "X2_3"],
         "CLC_codes": [421, 511, 521, 522],

@@ -364,3 +364,25 @@ class TestProvenance:
         for name in ("arch.tif", "arch_clc_fallback.tif"):
             with rasterio.open(tmp_path / name) as ds:
                 assert json.loads(ds.tags()["provenance"])["changes_from_default"] == rec["changes_from_default"]
+
+
+class TestBuiltinVocabulary:
+    def test_hazard_names_are_spelled_consistently(self):
+        import re
+        rules = ArchetypeClassification.default_rules()
+        names = {h for r in rules.values() for h in r["hazard_relevance"]}
+        norm = {}
+        for h in names:
+            key = re.sub(r"[sz]", "s", re.sub(r"[^a-z]", "", h.lower()))
+            norm.setdefault(key, set()).add(h)
+        variants = [v for v in norm.values() if len(v) > 1]
+        assert not variants, f"Inconsistent hazard spellings: {variants}"
+
+    def test_kcs_categories_exist_in_catalogue(self):
+        import json
+        from importlib.resources import files
+        catalogue = json.loads((files("land_archetypes") / "kcs_catalogue.json").read_text(encoding="utf-8"))
+        rules = ArchetypeClassification.default_rules()
+        for key, rule in rules.items():
+            unknown = set(rule["kcs"]) - set(catalogue)
+            assert not unknown, f"{key}: KCS categories not in catalogue: {unknown}"
