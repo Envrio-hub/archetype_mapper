@@ -62,17 +62,44 @@ The 16 built-in archetype classes span four groups:
 | Rural | C1–C4 | CLC agricultural/natural codes, low imperviousness |
 | Mountainous | D1–D2 | Elevation ≥ 300 m, alpine EUNIS codes |
 
-### Indicative input data resources
+### Input data
 
-| Spatial Evidence | Indicative Dataset | Spatial Resolution | Version | Last Updated |
-|---|---|---|---|---|
-| CORINE Land Cover | CORINE Land Cover | 100 × 100 m | 20.01 | 2020-05-13 |
-| European Nature Information System | Ecosystem Types of Europe 2012 | 100 × 100 m | 3.1 | 2019-02-26 |
-| Digital Elevation Model | Copernicus GLO-30 Digital Elevation Model | 30 × 30 m | — | 2015-01-07 |
-| Surface Imperviousness Density | Imperviousness Density 2021, Europe (10 m and 100 m), 3-yearly | 10 × 10 m | 1.00 | 2025-08-01 |
-| River Network | HydroRIVERS | — | 1.00 | — |
-| Coast Line | OpenStreetMap Coastlines | — | — | 2026-02-20 |
-| Population Density | WorldPOP Age and Sex Structures | 100 × 100 m | 1 | — |
+Input datasets are **not included** in this repository: they are large and distributed
+under their providers' own licences. Download them from the sources below (the datasets
+used in the DesirMED project), or use equivalent datasets for your study area.
+
+| Spatial evidence | Indicative dataset (download) | Spatial resolution | Version | Last updated | Required | Used for |
+|---|---|---|---|---|---|---|
+| CORINE Land Cover | [CORINE Land Cover](https://doi.org/10.2909/960998c1-1870-4e82-8051-6485205ebbac) | 100 × 100 m | 20.01 | 2020-05-13 | Yes | `clc` raster |
+| European Nature Information System (EUNIS) | [Ecosystem Types of Europe 2012](https://sdi.eea.europa.eu/catalogue/srv/eng/catalog.search#/metadata/faff2281-1fca-4548-89d8-c8ec0c507bc7) | 100 × 100 m | 3.1 | 2019-02-26 | Yes | `eunis` raster |
+| Surface Imperviousness Density | [Imperviousness Density 2021, Europe (10 m and 100 m), 3-yearly](https://doi.org/10.2909/569736fc-5b1b-4df0-8742-f4098640e1fb) | 10 × 10 m | 1.00 | 2025-08-01 | Yes | `imperviousness` raster |
+| Population Density | [WorldPop Age and Sex Structures](https://hub.worldpop.org/geodata/listing?id=138) | 100 × 100 m | 1 | — | Yes | `population_density` raster |
+| Coast Line | [OpenStreetMap Coastlines](https://osmdata.openstreetmap.de/data/coastlines.html) | — | — | 2026-02-20 | Yes | `coast_buffer` raster (derived) |
+| River Network | [HydroRIVERS](https://www.hydrosheds.org/products/hydrorivers) | — | 1.00 | — | Yes | `river_buffer` raster (derived) |
+| Digital Elevation Model | [Copernicus GLO-30 Digital Elevation Model](https://portal.opentopography.org/raster?opentopoID=OTSDEM.032021.4326.3) | 30 × 30 m | — | 2015-01-07 | Recommended | `dem` raster (elevation constraints are skipped without it) |
+| Study area boundary | User-supplied polygon (e.g. GeoPackage) | — | — | — | Yes | Clipping all inputs |
+
+The demo notebook (`notebooks/demo_workflow.ipynb`) expects the following layout under
+an `input_data/` folder in the project root:
+
+```text
+input_data/
+├── corine/
+│   └── U2018_CLC2018_V2020_20u1.tif                  # CORINE Land Cover
+├── eunis/
+│   └── eea_r_3035_100_m_etm-full_2012_v3-1_r00.tif   # EUNIS ecosystem types
+├── copernicus_imperviousness/
+│   └── copernicus_imperviousness.tif                 # Imperviousness density
+├── dem.tif                                           # Digital elevation model
+├── grc_T_T_2021_CN_100m_R2025A_v1.tif                # Population density (WorldPop)
+├── coastline_and_rivers.gpkg                         # layers: "coastline", "rivers"
+└── remth.gpkg                                        # study area, layer: "thrace_fixed_coastlines"
+```
+
+- File names may differ from the ones above; edit the paths in the notebook's configuration cell to match your files.
+- The coastline and river network lines are read from one GeoPackage with two layers named `coastline` and `rivers`. Clip them to your study area (or a slightly larger extent) to keep processing fast.
+- The study area polygon and its layer name are set by `STUDY_AREA_GPKG` and `STUDY_AREA_LAYER`.
+- Inputs may be in any coordinate reference system: the workflow clips, reprojects (EPSG:3035 by default) and resamples them to a common 100 m grid.
 
 Classification follows a first-match-wins precedence order over a configurable JSON rule set.
 Climate constraints (mean annual precipitation and temperature) are optional — include the
