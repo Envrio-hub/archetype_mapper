@@ -63,6 +63,15 @@ class ArchetypeClassification():
             second-pass result (which supersedes it for 255 pixels) is saved as
             `<stem>_clc_fallback<ext>` (e.g. archetypes_clc_fallback.tif).
             Outside-study-area pixels (CLC = NaN) are never affected.
+
+        Provenance:
+            Every run writes `<stem>_provenance.json` next to the map and embeds
+            the same record as a `provenance` GeoTIFF tag in each output map.
+            It records the library version, a UTC timestamp, the precedence
+            order, whether the CLC fallback was used, which optional rasters
+            were supplied, the `rule_overrides` passed, and every difference
+            between the applied rule set and the built-in default rule set
+            (see `rule_changes`).
         """
         required = {"clc", "eunis", "coast_buffer", "river_buffer", "imperviousness", "population_density"}
         missing = required - set(ras.keys())
@@ -71,6 +80,7 @@ class ArchetypeClassification():
 
         if rule_overrides:
             rules = self._apply_overrides(rules, rule_overrides)
+        applied_rules = rules
 
         if precedence is None:
             precedence = list(self.DEFAULT_PRECEDENCE)
@@ -104,12 +114,35 @@ class ArchetypeClassification():
         _tif_path = f"{output_path}/{archetype_map_name}"
         out.rio.to_raster(_tif_path, compress=compress)
 
-        # Embed key_to_id as a TIFF tag so the fallback can verify it later.
+        p = Path(archetype_map_name)
+        fallback_name = f"{p.stem}_clc_fallback{p.suffix}"
+        provenance = self._provenance_record(
+            rules=applied_rules,
+            rule_overrides=rule_overrides,
+            precedence=precedence,
+            clc_fallback=clc_fallback,
+            archetype_map_name=archetype_map_name,
+            fallback_name=fallback_name if clc_fallback else None,
+            optional_inputs={
+                "dem": dem is not None,
+                "mean_precip": precip is not None,
+                "mean_temp": temp is not None,
+            },
+            crs=crs,
+            output_nodata=output_nodata,
+        )
+        _prov_json = json.dumps(provenance, ensure_ascii=False)
+
+        # Embed key_to_id as a TIFF tag so the fallback can verify it later,
+        # and the provenance record so the map documents how it was made.
         import rasterio as _rio
         with _rio.open(_tif_path, "r+") as _ds:
-            _ds.update_tags(class_id_lookup=json.dumps(
-                {k: int(v) for k, v in key_to_id.items()}
-            ))
+            _ds.update_tags(
+                class_id_lookup=json.dumps({k: int(v) for k, v in key_to_id.items()}),
+                provenance=_prov_json,
+            )
+        with open(Path(output_path) / f"{p.stem}_provenance.json", "w", encoding="utf-8") as _f:
+            json.dump(provenance, _f, indent=2, ensure_ascii=False)
 
         # --- Pass 2 (optional): CLC fallback for remaining 255 pixels ---
         if clc_fallback:
@@ -154,12 +187,88 @@ class ArchetypeClassification():
             if crs is not None:
                 out = out.rio.write_crs(crs)
             out = out.rio.write_nodata(output_nodata, inplace=False)
-            p = Path(archetype_map_name)
-            fallback_name = f"{p.stem}_clc_fallback{p.suffix}"
-            out.rio.to_raster(f"{output_path}/{fallback_name}", compress=compress)
+            _fb_path = f"{output_path}/{fallback_name}"
+            out.rio.to_raster(_fb_path, compress=compress)
+            with _rio.open(_fb_path, "r+") as _ds:
+                _ds.update_tags(provenance=_prov_json)
 
         out = out.rio.write_nodata(output_nodata, inplace=False)
         return out
+
+    @staticmethod
+    def default_rules() -> Dict[str, Any]:
+        """Return a copy of the built-in default rule set (archetype_classes.json)."""
+        path = Path(__file__).parent / "archetype_classes" / "archetype_classes.json"
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+
+    @classmethod
+    def rule_changes(
+            cls,
+            rules: Dict[str, Any],
+            defaults: Optional[Dict[str, Any]] = None,
+    ) -> list:
+        """
+        List every difference between *rules* and the default rule set.
+
+        Returns a list of dicts with keys ``archetype``, ``field``, ``default``
+        and ``applied``. Added archetypes are reported with field ``"*"`` and
+        default ``None``; removed archetypes with field ``"*"`` and applied
+        ``None``. An empty list means the rules equal the defaults.
+        """
+        if defaults is None:
+            defaults = cls.default_rules()
+        changes = []
+        for key in sorted(set(defaults) | set(rules)):
+            if key not in rules:
+                changes.append({"archetype": key, "field": "*", "default": "present", "applied": None})
+                continue
+            if key not in defaults:
+                changes.append({"archetype": key, "field": "*", "default": None, "applied": "added"})
+                continue
+            d, r = defaults[key], rules[key]
+            for field in sorted(set(d) | set(r)):
+                dv, rv = d.get(field), r.get(field)
+                if json.dumps(dv, sort_keys=True) != json.dumps(rv, sort_keys=True):
+                    changes.append({"archetype": key, "field": field, "default": dv, "applied": rv})
+        return changes
+
+    @classmethod
+    def _provenance_record(
+            cls,
+            *,
+            rules: Dict[str, Any],
+            rule_overrides: Optional[Dict[str, Dict[str, Any]]],
+            precedence: list,
+            clc_fallback: bool,
+            archetype_map_name: str,
+            fallback_name: Optional[str],
+            optional_inputs: Dict[str, bool],
+            crs: Optional[str],
+            output_nodata: int,
+    ) -> Dict[str, Any]:
+        from datetime import datetime, timezone
+        try:
+            from land_archetypes import __version__ as lib_version
+        except ImportError:
+            lib_version = None
+        changes = cls.rule_changes(rules)
+        return {
+            "library": "landarchetypes",
+            "version": lib_version,
+            "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "archetype_map": archetype_map_name,
+            "clc_fallback": bool(clc_fallback),
+            "clc_fallback_map": fallback_name,
+            "precedence": list(precedence),
+            "precedence_is_default": list(precedence) == list(cls.DEFAULT_PRECEDENCE),
+            "optional_inputs": optional_inputs,
+            "crs": crs,
+            "output_nodata": int(output_nodata),
+            "rule_overrides": rule_overrides or {},
+            "rules_are_default": not changes,
+            "changes_from_default": changes,
+        }
 
     def _run_pass(
             self,

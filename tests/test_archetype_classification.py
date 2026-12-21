@@ -318,3 +318,49 @@ def test_builtin_eunis_codes_match_packaged_map():
     for key, rule in rules.items():
         ids = ArchetypeClassification._raster_ids(key, "eunis_codes", rule["eunis_codes"], code_map)
         assert ids is not None and len(ids) > 0, key
+
+
+class TestProvenance:
+    def test_default_rules_have_no_changes(self):
+        rules = ArchetypeClassification.default_rules()
+        assert ArchetypeClassification.rule_changes(rules) == []
+
+    def test_rule_changes_reports_field_added_and_removed(self):
+        defaults = ArchetypeClassification.default_rules()
+        rules = copy.deepcopy(defaults)
+        rules["D1"]["elevation_constraint"] = [300, 2500]
+        rules["X1"] = {"name": "custom"}
+        del rules["B6"]
+        changes = ArchetypeClassification.rule_changes(rules)
+        assert {"archetype": "D1", "field": "elevation_constraint",
+                "default": defaults["D1"]["elevation_constraint"],
+                "applied": [300, 2500]} in changes
+        assert {"archetype": "X1", "field": "*", "default": None, "applied": "added"} in changes
+        assert {"archetype": "B6", "field": "*", "default": "present", "applied": None} in changes
+        assert len(changes) == 3
+
+    @pytest.mark.filterwarnings("ignore:Archetype .* code map:UserWarning")
+    def test_run_writes_provenance_json_and_tag(self, tmp_path, base_ras, make_da):
+        import json
+        import rasterio
+
+        rules = ArchetypeClassification.default_rules()
+        base_ras["imperviousness"] = make_da(np.full((2, 3), 80, dtype=np.float32))
+        overrides = {"B1": {"elevation_constraint": [0, 0]}}
+        ArchetypeClassification().derive_archetype_raster_map(
+            str(tmp_path), "arch.tif", base_ras, rules,
+            eunis_code_map={}, clc_code_map={},
+            rule_overrides=overrides, clc_fallback=True, crs=None,
+        )
+        rec = json.loads((tmp_path / "arch_provenance.json").read_text(encoding="utf-8"))
+        assert rec["library"] == "landarchetypes"
+        assert rec["clc_fallback"] is True
+        assert rec["clc_fallback_map"] == "arch_clc_fallback.tif"
+        assert rec["precedence_is_default"] is True
+        assert rec["rule_overrides"] == overrides
+        assert rec["rules_are_default"] is False
+        assert [(c["archetype"], c["field"]) for c in rec["changes_from_default"]] == [
+            ("B1", "elevation_constraint")]
+        for name in ("arch.tif", "arch_clc_fallback.tif"):
+            with rasterio.open(tmp_path / name) as ds:
+                assert json.loads(ds.tags()["provenance"])["changes_from_default"] == rec["changes_from_default"]

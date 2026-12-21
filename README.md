@@ -232,6 +232,30 @@ archetype_raster = clf.derive_archetype_raster_map(
 )
 ```
 
+### Provenance record
+
+Every call to `derive_archetype_raster_map` writes `<map stem>_provenance.json` next to the
+archetype map (e.g. `archetypes_provenance.json`) and embeds the same record as a `provenance`
+GeoTIFF tag in each output map, including the CLC-fallback map. The record contains the
+library version, a UTC timestamp, the precedence order (and whether it is the default),
+whether the CLC fallback was used, which optional rasters (DEM, climate) were supplied,
+the `rule_overrides` passed, and every difference between the applied rules and the
+built-in default rule set. Keeping the record of each run documents how the rule set was
+refined from one run to the next.
+
+```python
+import json
+rec = json.load(open("outputs/archetypes_provenance.json"))
+rec["rules_are_default"]      # False
+rec["changes_from_default"]
+# [{"archetype": "D1", "field": "elevation_constraint",
+#   "default": [300, 2000], "applied": [300, 2500]}]
+```
+
+The same comparison is available for any rule dict, e.g. one edited and saved with
+`update_class`: `ArchetypeClassification.rule_changes(rules)`; the defaults themselves are
+returned by `ArchetypeClassification.default_rules()`.
+
 ### Diagnosing unclassified pixels
 
 Two complementary tools are provided. Use `diagnose_unclassified` for a fast
@@ -412,6 +436,13 @@ The returned `lookup` dict maps each CLU integer ID to its metadata:
 ## Changelog
 
 ### 0.2.0
+
+#### New: provenance record for each classification run
+
+- `derive_archetype_raster_map` writes `<stem>_provenance.json` and a `provenance` GeoTIFF
+  tag with the library version, timestamp, precedence, CLC-fallback flag, optional inputs,
+  `rule_overrides` and all differences from the default rule set.
+- New `ArchetypeClassification.rule_changes(rules)` and `ArchetypeClassification.default_rules()`.
 
 #### Fix: CLC rule ignored for A1, A2 and A3
 
